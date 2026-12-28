@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tents &amp; Trees · Illustrative Walkthrough</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23081d20'/%3E%3Cpolygon points='16,6 27,26 5,26' fill='%23ffae56'/%3E%3Cpolygon points='16,14 21,26 11,26' fill='%23472112'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="eyebrow">Illustrative puzzle <span class="eyebrow-sep">·</span> Provisional</span>
+      </div>
+      <div class="topbar-meta">
+        <span class="mode-badge" id="modeBadge" hidden>Manual try</span>
+        <span class="step-counter" id="stepCounter" aria-label="Step counter">01 / 08</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="board-pane" aria-label="Interactive campsite grid">
+        <div class="board-frame">
+          <div class="board-shell" id="boardShell">
+            <div class="board-grid" id="boardGrid" role="grid" aria-label="4 by 4 Tents and Trees illustrative grid"></div>
+            <svg class="board-overlay" id="boardOverlay" aria-hidden="true" focusable="false"></svg>
+          </div>
+          <ul class="legend" aria-label="Symbol key">
+            <li><span class="legend-swatch swatch-tree" aria-hidden="true"></span>Tree</li>
+            <li><span class="legend-swatch swatch-tent" aria-hidden="true"></span>Tent</li>
+            <li><span class="legend-swatch swatch-candidate" aria-hidden="true"></span>Candidate</li>
+            <li><span class="legend-swatch swatch-reject" aria-hidden="true"></span>Rejected</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="panel-pane" aria-label="Walkthrough explanation and controls">
+        <div class="narration-card" id="narrationCard" role="status" aria-live="polite" aria-atomic="true">
+          <div class="step-tag-row">
+            <span class="step-tag" id="stepTag">Step 01 · Start</span>
+            <span class="reason-pill" id="reasonPill" hidden></span>
+          </div>
+          <h1 class="step-heading" id="stepHeading">The 4×4 campsite</h1>
+          <p class="step-narration" id="stepNarration"></p>
+        </div>
+
+        <dl class="checks" aria-label="Rule verification checks">
+          <div class="check-item" id="checkPairing">
+            <dt>Pairing</dt>
+            <dd id="checkPairingVal">0/4</dd>
+          </div>
+          <div class="check-item" id="checkSpacing">
+            <dt>Spacing</dt>
+            <dd id="checkSpacingVal">Clear</dd>
+          </div>
+          <div class="check-item" id="checkCounts">
+            <dt>Counts</dt>
+            <dd id="checkCountsVal">0/8</dd>
+          </div>
+        </dl>
+
+        <nav class="step-dots" id="stepDots" aria-label="Walkthrough steps"></nav>
+
+        <div class="controls" role="group" aria-label="Walkthrough playback controls">
+          <button type="button" class="btn" id="btnPrev" aria-label="Previous step">← Prev</button>
+          <button type="button" class="btn btn-primary" id="btnNext" aria-label="Next step">Next →</button>
+          <button type="button" class="btn" id="btnUndo" aria-label="Undo move">Undo</button>
+          <button type="button" class="btn" id="btnReset" aria-label="Reset walkthrough">Reset</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./puzzle.js"></script>
+  <script src="./main.js"></script>
+</body>
+</html>

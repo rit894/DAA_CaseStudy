@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Tents & Trees — The opening</title>
+<style>
+*{box-sizing:border-box}
+html{background:#03070b;color:#e9fcff}
+body{margin:0;height:890svh;font:11px/1.5 Arial,sans-serif;letter-spacing:.17em;text-transform:uppercase}
+main{position:fixed;inset:0;background:radial-gradient(ellipse at 51% 39%,#10202766,transparent 44%),radial-gradient(ellipse at 3% 110%,#103638,transparent 48%),radial-gradient(ellipse at 105% 65%,#1f1531,transparent 50%),#03070b}
+canvas{position:absolute;inset:0;touch-action:pan-y;cursor:grab}
+canvas:active{cursor:grabbing}
+header,footer{position:absolute;display:flex;align-items:center;justify-content:space-between;left:4%;right:4%;pointer-events:none}
+header{top:5%}footer{bottom:6%;align-items:flex-end}
+.brand{display:flex;gap:15px;align-items:center;font-weight:bold}
+svg{width:38px;fill:none;stroke:#a6fff1;stroke-width:1.6}
+button{background:#07111788;color:inherit;border:1px solid #b8fffa42;border-radius:32px;padding:14px 20px;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;pointer-events:auto}
+button:hover,button:focus-visible{border-color:#93fff2;color:#93fff2}
+h1{margin:8px 0 0;font:normal clamp(30px,4vw,74px)/1 Georgia;letter-spacing:-.05em;text-transform:none}
+em{color:#a7e9df}
+small{color:#a8ccc9;font-size:10px}
+#help{position:absolute;top:9%;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+#track{width:100%;height:1px;background:#ffffff32;margin-top:13px}
+#fill{background:#adfff1;box-shadow:0 0 8px #61ffde;height:100%;transform-origin:left}
+#still{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);border:5px double #96e7e3;border-radius:50%;width:min(42vh,65vw);aspect-ratio:1;display:grid;place-items:center;font:italic min(10vh,15vw) Georgia}
+#still[hidden]{display:none}
+#question{position:absolute;inset:39% 0 0;display:grid;place-content:center;text-align:center;pointer-events:none;opacity:0}
+#question p{font:normal min(8vw,6.6vh,100px)/1 Georgia;letter-spacing:-.05em;text-transform:none;margin:.4em 0;text-shadow:0 2px 24px #03070b}
+#question small{letter-spacing:.32em}
+@media(max-width:650px){body,small{font-size:9px;letter-spacing:.11em}header,footer{left:5%;right:5%}button{padding:11px 9px}.brand{gap:7px}svg{width:27px}footer{left:0;right:0;bottom:0;padding:12vh 5% 5vh;background:linear-gradient(transparent,#03070bf5 60%);align-items:end}#help{top:11%}h1{font-size:clamp(22px,7vw,34px)}}
+#description{position:absolute;clip-path:inset(50%);top:68%;left:50%;transform:translateX(-50%);text-align:center;max-width:440px;width:88%;font:16px/1.45 system-ui;letter-spacing:0;text-transform:none;text-shadow:0 2px 6px black;pointer-events:none}
+@media(max-width:650px){body.gallery .brand{font-size:0}body.gallery h1{font-size:5vw}#description:not(:empty){clip-path:none;background:#03070bd9;border-radius:8px;padding:7px;font-size:14px;top:68%}}
+#question{will-change:transform,opacity}
+body.gallery .brand{opacity:.75}
+@media(min-width:850px){body.gallery h1{font-size:clamp(24px,2.8vw,44px)}}
+main{background:radial-gradient(ellipse at -5% 108%,#352454 0%,#171329 27%,transparent 61%),radial-gradient(ellipse at 105% 8%,#183637 0%,#0b151a 27%,transparent 57%),#07090e}
+main::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.085;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' width='200' height='200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.7' filter='url(%23n)'/%3E%3C/svg%3E")}
+header,footer{left:3%;right:3%}
+header{top:4%}
+footer{bottom:5%}
+button{font:10px monospace;letter-spacing:.1em;background:#080a10b5;padding:11px 17px}
+#question p{font:300 min(7.4vw,6vh)/1.05 monospace;text-transform:uppercase}
+#question em{font-style:normal;color:#e0e4ee}
+body.gallery h1{font:normal clamp(12px,1.18vw,20px) monospace;text-transform:uppercase;letter-spacing:.08em}
+body.gallery footer small{font:10px monospace}
+@media(max-width:650px){button{font-size:9px;padding:10px}footer{left:0;right:0;bottom:0;background:linear-gradient(transparent,#080814da 85%)}}
+</style>
+<main>
+<div id="still">T&amp;T</div>
+<div id="question" aria-hidden="true"><small>The puzzle</small><p>One tent per tree.<br><em>Where do they go?</em></p></div>
+<header><div class="brand"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M1 29 17 3 33 29H1ZM8 29 24 3 39 29H8Z"/></svg>DAA &nbsp; / &nbsp; Case study</div><div><button id="solo" hidden aria-pressed="false">Sculpture only</button> <button id="motion">Pause motion</button></div></header>
+<small id="help">Drag to rotate &nbsp; · &nbsp; Scroll to explore</small>
+<footer><div><small id="chapter">01 / Prologue</small><h1 id="heading">Tents <em>&amp;</em> Trees</h1></div>
+<div><button id="view">Play transition</button><div id="track"><div id="fill"></div></div></div></footer><p id="description" aria-live="polite"></p>
+</main>
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module" src="opening.js"></script>
+</html>

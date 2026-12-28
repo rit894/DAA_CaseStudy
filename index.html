@@ -1,0 +1,42 @@
+﻿<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tents & Trees · DAA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 69% 43%,#175362,#081b29 44%,#030912 85%);color:#fff8e6;font:17px/1.55 system-ui}
+canvas{position:fixed;inset:0;cursor:grab;touch-action:pan-y}canvas:active{cursor:grabbing}
+header,footer{position:fixed;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between;z-index:3}
+header{top:4vh}footer{bottom:4vh}small,b,button{font:600 12px monospace;text-transform:uppercase;letter-spacing:.14em}b,small,i{color:#ffd28b}
+section{position:relative;pointer-events:none;display:flex;flex-direction:column;justify-content:center;height:100svh;padding:0 7%;align-items:start;scroll-snap-align:start}
+html{scroll-snap-type:y mandatory}h1,h2{font:normal clamp(68px,9vw,155px)/.88 Georgia;letter-spacing:-.07em;margin:3vh 0;text-shadow:0 5px 40px #031222}h2{font-size:5vw}i{font-style:italic}p{max-width:31vw;color:#d3e8eb;margin:0}
+button{pointer-events:auto;cursor:pointer;background:#081928aa;color:inherit;border:1px solid #ffffff50;padding:14px 18px;border-radius:40px}button:hover,button:focus-visible,#next{background:#ffd28b;color:#081d20}
+iframe{pointer-events:auto;width:100%;height:74svh;border:1px solid #ffffff30;border-radius:18px}
+#hint{position:fixed;bottom:13%;left:68%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;color:#bcdee3}
+#choices{display:flex;gap:6px;margin:15px 0}#choices button{padding:12px}
+@media(max-width:750px){.wide{display:none}section{justify-content:start;padding:13svh 6% 0}p{max-width:95%;font-size:14px}h1,h2{margin:1.6vh 0}h1{font-size:11vw}h2{font-size:8vw}header,footer{left:4%;right:4%}small,b,button{font-size:10px}button{padding:12px}#hint{left:50%;bottom:11.5%}section:last-child{padding:13svh 2%}#choices{margin:6px 0}}
+</style>
+<header><b>△ &nbsp; DAA / Field notes</b><button id="motion">Pause motion</button></header>
+<main>
+<section><small>01 &nbsp; / &nbsp; The campsite</small><h1>Tents <br class="wide"><i>&amp;</i> Trees</h1><p>Can you find a place for every tent?</p></section>
+<section><small>02 &nbsp; / &nbsp; First move</small><h2>Pick a spot</h2><p>Pair the central pine with a tent one square away, never diagonally. Tents can’t touch, even at a corner.</p><div id="choices"><button>West</button><button>North</button><button>East</button></div><p id="result" aria-live="polite">Choose a glowing tile or a direction.</p></section>
+<section><iframe src="lab/index.html" title="Full puzzle walkthrough"></iframe></section>
+</main>
+<small id="hint">↔ Drag to orbit · Tap tent to explore</small>
+<footer><small id="count">01 / 03</small><div><button id="prev" aria-label="Previous chapter">←</button> <button id="next">Next →</button></div></footer>
+<script>
+const chapters=[...document.querySelectorAll('main section')]
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+const current=()=>Math.round(scrollY/chapters[0].offsetHeight)
+function go(n){chapters[Math.max(0,n)%3].scrollIntoView({behavior:paused?'instant':'smooth'})}
+function update(){count.textContent='0'+(current()+1)+' / 03';hint.hidden=!!current();next.textContent=['Enter clearing ↗','Full puzzle →','Restart ↺'][current()];prev.disabled=!current();motion.textContent=paused?'Enable motion':'Pause motion'}
+motion.onclick=()=>{paused=!paused;update()}
+next.onclick=()=>go(current()+1)
+prev.onclick=()=>go(current()-1)
+onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key))go(current()+(e.key=='ArrowRight'?1:-1))}
+onscroll=update;update()
+function choose(i){
+ result.textContent=['Too close. The west tile touches the existing tent diagonally.','Correct. North leaves a gap between the tents.','Correct. East also keeps the tents apart.'][i]
+ window.showMove?.(i)
+}
+Array.from(choices.children).forEach((b,i)=>b.onclick=()=>choose(i))
+</script><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script><script type="module" src="./forest.js"></script></html>
+
+

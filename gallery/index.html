@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tents &amp; Trees · Glass Panel Gallery (Phase 2)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050a10'/%3E%3Crect x='5' y='8' width='22' height='16' rx='3' fill='%2308161d' stroke='%2354f0e4' stroke-width='2'/%3E%3Cline x1='9' y1='16' x2='20' y2='16' stroke='%23d692bc' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="stage" id="stage" aria-hidden="true"></div>
+
+  <div class="hud">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-glyph" aria-hidden="true"></span>
+        <span>DAA &nbsp;/&nbsp; Phase 2 · Glass Panels</span>
+      </div>
+      <div class="top-actions">
+        <span class="readout" id="timeReadout" aria-live="off">t = 0.0s</span>
+        <button type="button" class="pill-btn" id="motionBtn" aria-pressed="false">Pause motion</button>
+      </div>
+    </header>
+
+    <section class="fallback-notice" id="fallbackNotice" hidden aria-label="Fallback notice">
+      <p>WebGL preview is unavailable. Showing accessible HTML panel equivalents below.</p>
+    </section>
+
+    <main class="dock" aria-label="Gallery panel controls and accessible equivalents">
+      <div class="panel-cards" role="group" aria-label="Three gallery panels">
+        <button type="button" class="panel-card" id="tab-0" data-index="0" data-accent="cyan" aria-pressed="false">
+          <span class="card-meta">01 · Overview</span>
+          <strong class="card-title">The puzzle</strong>
+          <span class="card-sub">Pair every tree with one tent on a bounded grid.</span>
+        </button>
+        <button type="button" class="panel-card" id="tab-1" data-index="1" data-accent="violet" aria-pressed="true">
+          <span class="card-meta">02 · Constraints</span>
+          <strong class="card-title">Placement rules</strong>
+          <span class="card-sub">No touching tents — orthogonal or diagonal — and exact totals.</span>
+        </button>
+        <button type="button" class="panel-card" id="tab-2" data-index="2" data-accent="rose" aria-pressed="false">
+          <span class="card-meta">03 · Lab</span>
+          <strong class="card-title">Walkthrough</strong>
+          <span class="card-sub">Step through a candidate, a conflict, undo, and a valid solve.</span>
+        </button>
+      </div>
+
+      <div class="scrub-bar">
+        <label class="scrub-label" for="timeScrub">Scrub time</label>
+        <input id="timeScrub" class="scrub-input" type="range" min="-6" max="12" step="0.05" value="0" aria-label="Scrub animation time forward or backward in seconds">
+        <button type="button" class="pill-btn compact" id="resetTimeBtn">0.0s</button>
+      </div>
+    </main>
+
+    <p class="sr-only" id="liveStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+  </div>
+
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>

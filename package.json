@@ -1,0 +1,26 @@
+{
+  "name": "daa_casestudy",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node smoke.cjs",
+    "start": "python -m http.server 8094 --bind 127.0.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rit894/DAA_CaseStudy.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/rit894/DAA_CaseStudy/issues"
+  },
+  "homepage": "https://github.com/rit894/DAA_CaseStudy#readme",
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "three": "^0.180.0"
+  }
+}
