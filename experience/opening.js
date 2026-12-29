@@ -1,4 +1,4 @@
-import {descent} from './descent.js'
+import {descent,hub,chamberZ} from './descent.js'
 import {chamber} from './chamber.js'
 import {controls} from './controls.js'
 import {buildGallery,chapters} from './sculpture.js'
@@ -186,7 +186,9 @@ async function start(){
    $('fill').style.transform='scaleX('+t/duration+')'
    hovered=cards.update(chapter,active&&!solo)
    $('solo').hidden=!active
-   document.body.classList.toggle('gallery',active)
+   document.body.classList.toggle('gallery',active||t>=17.75&&t<24.45)
+   main.style.setProperty('--depth',String(step(t,17.4,19.15)*(1-step(t,23.8,24.45))))
+   main.style.setProperty('--labels',String(1-step(t,17.4,17.74)))
    setText('chapter',active?'0'+(chapter+1)+' / 0'+chapters.length:'01 / Prologue')
    if(active)setText('heading',chapters[chapter][0])
    else if($('heading').textContent!=='Tents & Trees')$('heading').innerHTML=opening
@@ -277,21 +279,25 @@ async function start(){
    $('help').style.opacity=home*(1-step(t,0,.68))
    document.querySelector('.brand').style.opacity=1-step(t,4.78,5.1)+step(t,5.52,5.93)
    $('description').style.opacity=step(t,5.3,5.65)*(1-step(Math.abs(sample(galleryTrack,t)-Math.round(sample(galleryTrack,t))),.1,.35))
-   if((travel>=19.4&&travel<20.6)||(travel>=25.8&&travel<=27.9))renderer.clear(true,true,true)
+   if((travel>=20.45&&travel<20.6)||(travel>=25.8&&travel<=27.9))renderer.clear(true,true,true)
    else compose(t,camera,id=>{
      camera.position.set(0,0,8)
      if(id===2){
        camera.position.z=Math.max(8.4,2.88+5.87/camera.aspect)
-       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw,sample(liftKeys,t)-4*step(t,17.4,19.4),hovered)
+       const approach=step(t,17.4,19.3)
+       camera.position.z+=1.45*approach
+       const advance=(hub(t)-hub(17.4))*camera.position.z/9.85
+       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw*(1-approach),sample(liftKeys,t),hovered,advance,
+         (hub(t)+2.1)*camera.position.z*Math.tan(17.5*Math.PI/180)/(chamberZ(t,camera.aspect)*Math.tan(20*Math.PI/180)))
        return
      }
      const big=id===1
-     dust.visible=!big
+     dust.visible=!big&&!pendant
      dust.rotation.y=t*.18
      passage(t,canvas.height,!big)
      const angle=sample(big?largeTurn:smallTurn,t)
      const scale=big?Math.min(1.68,1.48*camera.aspect):.59-.155*step(t,0,3.75)
-     rig.position.y=pendant?.55-5.4*(1-step(travel,20.6,23.15))+6*step(travel,23.85,25.4):-.19
+     rig.position.y=pendant?.55-7*(1-step(travel,19.4,23.15))+6*step(travel,23.85,25.4):-.19
      rig.scale.setScalar(pendant?.32*Math.min(1,camera.aspect*1.7):scale*(travel>27.9?reveal:1))
      rig.rotation.y=angle+(pendant?(1-step(travel,20.6,23.15))*Math.PI*2:travel>27.9?(1-reveal)*Math.PI*2:0)+(offset+yaw)*(1-step(t,2,3.6))
      rig.rotation.x=big?-.065:pitch

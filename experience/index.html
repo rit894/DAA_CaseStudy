@@ -108,7 +108,9 @@ body.lab #backLab{display:block}
 #invite h2{font:normal clamp(26px,4vw,64px)/1.08 Georgia;margin:0 0 20px;letter-spacing:-.045em}
 #invite button{font:11px monospace;letter-spacing:.13em;text-transform:uppercase;background:#122f30;border-color:#85fce1}
 body.descending footer>div:first-child,body.descending header,body.inviting footer{display:none}
-body.descending main{background:radial-gradient(ellipse at 50% 20%,#113333,transparent 65%),#06090d}
+body.gallery main::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#10272c,transparent 65%),#05070c;opacity:var(--depth,0);pointer-events:none}
+body.gallery header,body.gallery footer>div:first-child{opacity:var(--labels,1)!important}
+body.descending footer{justify-content:flex-end}
 </style>
 <main>
 <div id="still">T&amp;T</div>

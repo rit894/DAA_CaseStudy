@@ -90,12 +90,15 @@ export function buildGallery(scene){
       }`
   }))
   root.add(dust)
-  const render=(orbit,camera,time,solo,drag,pointer,lift,hovered)=>{
+  const render=(orbit,camera,time,solo,drag,pointer,lift,hovered,advance=0,socketY)=>{
     const span=2*camera.position.z*Math.tan(camera.fov*Math.PI/360)
     const faceHeight=span*(1-radius/camera.position.z)
     const portrait=T.MathUtils.smoothstep(1-camera.aspect,.08,.52)
-    root.position.y=first+orbit*pitch-lift*faceHeight
-    sculpture.position.y=crystals.position.y=dust.position.y=portrait*1.4
+    root.position.y=first+orbit*pitch-lift*faceHeight+advance
+    // Align the bottom vertebra with the socket in the second camera's projection.
+    const anchor=socketY+31*.426-root.position.y
+    const seat=T.MathUtils.smoothstep(time,17.4,18.12)
+    sculpture.position.y=crystals.position.y=dust.position.y=T.MathUtils.lerp(portrait*1.4,anchor,seat)
     camera.position.x=pointer*.22
     const yaw=-spacing*orbit
     sculpture.rotation.y=.6+yaw*.48+drag+.038*Math.sin(time*.43)

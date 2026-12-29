@@ -1,13 +1,20 @@
 import * as T from 'three'
 import {sample} from './timeline.js'
 
+// Shared vertical path for the last vertebra and chamber.
+const path=[[17.4,-6.35],[17.95,-4.55],[18.55,-1.72],[19.25,-.18],[19.75,.39],[20.6,2.4],[21.55,5.65],[22.7,10]]
+export const hub=t=>sample(path,t)
+
+export function chamberZ(t,aspect){
+ return Math.max(7.5,5.25/aspect)+1.3*(1-T.MathUtils.smoothstep(t,17.4,19.3))
+}
 export function descent(renderer){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,1,.1,45)
  const cage=new T.Group()
  scene.add(cage)
  const alloy=new T.MeshStandardMaterial({color:0x9aa8ba,metalness:.72,roughness:.26})
  const light=new T.MeshBasicMaterial({color:0xcafff5})
- const cable=new T.MeshStandardMaterial({color:0x557486,metalness:.6})
+ const cable=new T.MeshStandardMaterial({color:0x557486,metalness:.6,transparent:true,depthWrite:false})
  function mesh(parent,geometry,material,x,y,z){
    const m=new T.Mesh(geometry,material)
    parent.add(m)
@@ -22,6 +29,11 @@ export function descent(renderer){
    const lamp=new T.PointLight(c,16)
    cage.add(lamp)
    lamp.position.set(x,y,z)
+ }
+ const mantle=new T.MeshStandardMaterial({color:0x172032,metalness:.83,roughness:.36})
+ mesh(cage,new T.CylinderGeometry(1.04,1.83,.62,72),mantle,0,2.01,0)
+ for(const [y,r,h] of [[1.72,1.84,.12],[1.94,1.62,.045],[2.25,1.19,.035],[2.34,1.1,.08],[-1.76,1.87,.17]]){
+   mesh(cage,new T.CylinderGeometry(r,r,h,80),alloy,0,y,0)
  }
  for(const y of [-1.65,1.65]){
    for(const [r,w,d,m] of [[1.8,.09,0,alloy],[1.7,.014,.13,light],[1.46,.05,.18,alloy],[1.2,.025,.24,cable]]){
@@ -72,13 +84,18 @@ export function descent(renderer){
    camera.position.z=Math.max(7.5,4.3/camera.aspect)
    camera.updateProjectionMatrix()
    const k=camera.position.z/7.5
-   cage.position.y=sample([[17.4,-7],[18.15,-3.2],[19.12,0],[19.48,.08],[20.6,2.45],[22.65,10]],t)
-   cage.rotation.y=.42*(t-19)
+   cage.position.y=hub(t)
+   camera.position.z=chamberZ(t,camera.aspect)
+   cage.rotation.y=.48*(t-19)
+   cable.opacity=step(t,17.4,18.18)*.82
+   const power=.16+.84*step(t,18.25,19.35)
+   light.color.setRGB(.65*power,.9*power,power)
+   for(const obj of cage.children)if(obj.isPointLight)obj.intensity=power*16
    cage.rotation.z=.07*Math.sin(t*2)
-   jewel.rotation.set(.39,t*1.7,t*.6)
-   threads.visible=t>=20.6
-   threads.scale.set(k*Math.min(1,camera.aspect*1.7),k,k)
-   threads.position.y=k*1.082*(-5.4*(1-step(t,20.6,23.15))+6*step(t,23.85,25.4))
+   jewel.rotation.set(.37+.17*Math.sin(t*2),.67*Math.sin((t-19.4)*1.9),t*1.08)
+   threads.visible=t>=19.4
+   threads.scale.set(camera.position.z/7.5*Math.min(1,camera.aspect*1.7),camera.position.z/7.5,k)
+   threads.position.y=camera.position.z/7.5*1.082*(-7*(1-step(t,19.4,23.15))+6*step(t,23.85,25.4))
    dust.rotation.y=t*.25
    dust.position.y=cage.position.y*.76
    dust.material.opacity=step(t,17.4,19)*(1-step(t,23.4,25.4))*.75
