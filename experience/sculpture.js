@@ -7,7 +7,11 @@ import {createPanel} from '../gallery/panel.js'
 export const chapters=[
   ['The puzzle','Pair each tree with one tent in a neighboring square.'],
   ['Placement rules','Tents cannot touch, even diagonally. Match the row and column totals.'],
-  ['Walkthrough','Try a placement, spot a conflict and undo the move.']
+  ['Walkthrough','Try a placement, spot a conflict and undo the move.'],
+  ['Search paths','Follow a branch from the first choice to a possible solution.'],
+  ['Backtracking','Return to the last fork and explore another route.'],
+  ['Pruning','Remove choices that would exceed a row or column limit.'],
+  ['Final pattern','Trace how the remaining placements fit together.']
 ]
 export function buildGallery(scene){
   const root=new T.Group(), sculpture=new T.Group()
@@ -29,9 +33,9 @@ export function buildGallery(scene){
   // camera move per angular step. No scroll-based visibility or scale changes.
   const spiral=new T.Group()
   root.add(spiral)
-  const radius=2.78,pitch=1.18,spacing=1.48,first=2.75
+  const radius=2.88,pitch=1.02,spacing=1.51,first=2.48
   const panels=chapters.map(([title,subtitle],i)=>{
-    const panel=createPanel({title,subtitle})
+    const panel=createPanel({title,subtitle,variant:i-2})
     const angle=i*spacing
     panel.group.position.set(radius*Math.sin(angle),-first-i*pitch,radius*Math.cos(angle))
     panel.group.rotation.set(0,angle,-.028,'YXZ')
@@ -41,7 +45,7 @@ export function buildGallery(scene){
         const mat=layer.material
         mat.side=T.DoubleSide
         mat.forceSinglePass=true
-        mat.uniforms.glassColor={value:new T.Color([0x63829e,0x843855,0x397e72][i])}
+        mat.uniforms.glassColor={value:new T.Color([0x63829e,0x843855,0x397e72,0x71509e,0x985333,0x14627e,0x823966][i])}
         mat.fragmentShader='uniform vec3 glassColor;\n'+mat.fragmentShader.replace(
           'gl_FragColor = vec4(baseCol, alpha);',`
           float haze=.5+.5*sin(4.*vLocalPos.y+3.*vLocalPos.x+uPhase+uTime*.25);
@@ -86,29 +90,18 @@ export function buildGallery(scene){
       }`
   }))
   root.add(dust)
-  return (q,camera,time,solo,drag,pointer)=>{
-    root.visible=q>0
-    if(!root.visible)return
-    const enter=Math.min(1,q)
-    // Match both angular and vertical velocity at the first card.
-    const joinHeight=.94
-    const approach=1-(1-enter)**3
-    const descent=approach+pitch/(joinHeight+first)*enter*enter*(enter-1)
-    const rotation=enter*(1.25+enter*((.75-1/.68)+enter*(1/.68-1)))
-    const startZ=camera.position.z
-    // Move the crown to the underside of the ring over the first part of the
-    // descent. The first glass panel already occupies the space below it.
-    const join=T.MathUtils.smoothstep(q,0,.21)
-    const gap=T.MathUtils.lerp(startZ*.35,joinHeight,join)
-    root.position.y=-16-gap
-    const orbit=q<1 ? -.68*(1-rotation) : q-1
-    camera.position.y-=(joinHeight+first)*descent+Math.max(0,orbit)*pitch
-    camera.position.z=T.MathUtils.lerp(startZ,Math.max(8.85,radius+5.9/camera.aspect),approach)
-    camera.position.x+=pointer*.25*approach
+  return (orbit,camera,time,solo,drag,pointer,lift)=>{
+    const span=2*camera.position.z*Math.tan(camera.fov*Math.PI/360)
+    const faceHeight=span*(1-radius/camera.position.z)
+    const portrait=T.MathUtils.smoothstep(1-camera.aspect,.08,.52)
+    root.position.y=first+orbit*pitch-lift*faceHeight
+    sculpture.position.y=crystals.position.y=dust.position.y=portrait*1.4
+    camera.position.x=pointer*.22
     const yaw=-spacing*orbit
     sculpture.rotation.y=.6+yaw*.48+drag+.038*Math.sin(time*.43)
+    crystals.material.uniforms.bloomDepth.value=root.position.y+crystals.position.y+1.15
     crystals.rotation.y=yaw*.76+drag+time*.025
-    crystals.position.y=.038*Math.sin(time*.63)
+    crystals.position.y+=.038*Math.sin(time*.63)
     dust.visible=!solo
     dust.rotation.y=crystals.rotation.y
     spiral.visible=!solo

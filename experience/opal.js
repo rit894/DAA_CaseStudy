@@ -1,4 +1,5 @@
-﻿import * as T from 'three'
+import {glass} from './glass.js'
+import * as T from 'three'
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -40,6 +41,7 @@ export function bone(variant){
 
 export function opal(){
   return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:`
       varying vec3 N,V,P;
       void main(){
@@ -49,19 +51,11 @@ export function opal(){
       }`,
     fragmentShader:`
       varying vec3 N,V,P;
+      ${glass}
       void main(){
-        vec3 n=normalize(N),v=normalize(V);
-        vec3 r=reflect(-v,n);
-        float f=pow(1.-max(0.,dot(n,v)),2.);
-        float band=sin(6.*r.x+4.*r.y+P.y*2.);
-        float grain=sin(54.*P.x+sin(P.z*43.))*cos(70.*P.y);
-        vec3 ink=mix(vec3(.015,.025,.07),vec3(.13,.033,.094),.5+.5*band);
-        vec3 silk=mix(vec3(.04,.57,.68),vec3(.76,.27,.64),.5+.5*sin(r.z*6.+P.y));
-        vec3 c=ink*(.52+.28*n.y+.18*grain)+silk*(.55*f+.1*pow(abs(band),8.));
-        c+=vec3(.39,.7,.98)*exp(-23.*abs(r.y+.34*r.x-.57));
-        c+=vec3(1.,.65,.82)*exp(-37.*abs(r.x+.55*r.z+.4));
-        c*=.78+.22*grain;
-        gl_FragColor=vec4(c,1.);
+        float shift=.5+.5*sin(P.y*2.7+P.x*3.1+P.z);
+        vec3 tint=mix(vec3(.13,.55,.72),vec3(.65,.25,.68),shift);
+        gl_FragColor=glassSurface(normalize(N),normalize(V),tint,0.);
         #include <colorspace_fragment>
       }`
   })

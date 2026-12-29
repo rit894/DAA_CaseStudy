@@ -571,6 +571,26 @@ function drawGenericGraphic(ctx, w, h, preset) {
   drawSubtleBlueprintGrid(ctx, w, h, preset.accentA);
   ctx.save();
   ctx.translate(w * 0.74, h * 0.5);
+  if (preset.variant) {
+    // Layered line studies for the four design samples.
+    const n = preset.variant;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 2;
+    for (let ring = 0; ring < 23; ring++) {
+      ctx.strokeStyle = hexToRgba(ring < 12 ? preset.accentA : preset.accentB, .58);
+      ctx.beginPath();
+      for (let j = 0; j <= 360; j++) {
+        const a = j * Math.PI / 180;
+        const r = 81 + ring * 2.4 + 29 * Math.sin(a * (n + 2) + ring * .19);
+        const x = n === 2 ? 134 * Math.cos(a + ring * .035) : r * Math.cos(a);
+        const y = n === 2 ? 110 * Math.sin(2*a) : r * Math.sin(a);
+        ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   for (let i = 1; i <= 4; i += 1) {
     ctx.strokeStyle = hexToRgba(i % 2 ? preset.accentA : preset.accentB, 0.55 - i * 0.08);
     ctx.lineWidth = 1.6;
@@ -924,8 +944,14 @@ const ART_FRAGMENT = /* glsl */ `
 
 // ---------- Public Factory Contract ----------
 
-export function createPanel({ title = '', subtitle = '' } = {}) {
-  const preset = resolvePreset(title);
+export function createPanel({ title = '', subtitle = '', variant = 0 } = {}) {
+  const preset = { ...resolvePreset(title) };
+  if (variant > 0) {
+    preset.variant = variant;
+    preset.eyebrow = '0' + (variant + 3) + '  /  SAMPLE';
+    preset.accentA = ['#c1afff','#ffb877','#68f9ff','#ff9dcd'][variant-1];
+    preset.accentB = ['#65fbff','#ff7d96','#93a3ff','#ffde95'][variant-1];
+  }
   const group = new THREE.Group();
   group.name = `gallery-panel-${preset.id}`;
 
