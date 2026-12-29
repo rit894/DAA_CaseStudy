@@ -1,3 +1,5 @@
+import {descent} from './descent.js'
+import {chamber} from './chamber.js'
 import {controls} from './controls.js'
 import {buildGallery,chapters} from './sculpture.js'
 import {makeRails} from './rails.js'
@@ -118,6 +120,8 @@ async function start(){
  const galleryScene=new T.Scene()
  const {panels,render:gallery}=buildGallery(galleryScene)
  let hovered=-1
+ const descend=descent(renderer)
+ const room=chamber(renderer,$("console"))
  const compose=compositor(renderer,[scene,galleryScene])
  // Prepare all three cards while the opening is onscreen. Otherwise the first
  // scroll into each panel pays for a texture upload and shader compilation.
@@ -167,10 +171,18 @@ async function start(){
  const setText=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
  const step=T.MathUtils.smoothstep
  function label(t){
-   const active=t>=5.48
+   const active=t>=5.48&&t<17.75
+   const inside=t>=24.45&&t<28.35
+   const invite=step(t,22.45,23.32)*(1-step(t,23.6,24.35))
+   $('invite').hidden=invite===0
+   $('invite').style.opacity=invite
+   $('invite').style.transform='translateY('+((1-invite)*24)+'px)'
+   document.body.classList.toggle('descending',t>=17.75&&t<24.45)
+   document.body.classList.toggle('inviting',invite>.5)
+   document.body.classList.toggle('lab',inside)
    const chapter=Math.min(chapters.length-1,Math.max(0,Math.round(sample(galleryTrack,t))))
    setText('motion',paused?'Play motion':'Pause motion')
-   setText('view',playback?'Stop transition':t>=duration-.015?'Return to start':paused?'Next scene':'Play transition')
+   setText('view',playback?'Stop transition':t>=duration-.015?'Return to start':inside?'Return to ring':t>=17.35&&active?'Descend':paused?'Next scene':'Play transition')
    $('fill').style.transform='scaleX('+t/duration+')'
    hovered=cards.update(chapter,active&&!solo)
    $('solo').hidden=!active
@@ -185,12 +197,27 @@ async function start(){
  reduced.onchange=()=>{paused=reduced.matches;stop()}
  const seek=t=>scrollTo(0,range*t/duration)
  const cards=controls(canvas,camera,panels,seek,stop,()=>paused)
+ $('playGame').onclick=()=>{
+   if(paused)seek(26.4)
+   else playback={from:progress(),start:performance.now(),end:26.4}
+ }
+ let returnPoint=17.4
+ $('backLab').onclick=()=>{
+   playback=null
+   seek(returnPoint)
+   $('view').focus({preventScroll:true})
+ }
  $('view').onclick=()=>{
    if(playback){stop();return}
    const from=progress()
-   if(paused)seek(next(from))
+   if(from>=17.35&&from<17.75)returnPoint=Math.min(from,17.4)
+   if(from>=24.45&&from<28.35){
+     if(paused)seek(duration)
+     else playback={from,start:performance.now(),end:duration}
+   }
+   else if(paused)seek(next(from))
    else if(from>=duration-.015)seek(0)
-   else playback={from,start:performance.now()}
+   else playback={from,start:performance.now(),end:from<23.38?23.4:from<26.4?26.4:duration}
  }
  for(const event of ['wheel','touchstart','keydown','pointerdown']){
    addEventListener(event,e=>{
@@ -221,9 +248,9 @@ async function start(){
      pitch+=(py*.18-pitch)*ease;yaw+=(px*.22-yaw)*ease
    }
    if(playback){
-     travel=follow=Math.min(duration,playback.from+Math.max(0,now-playback.start)*.001)
+     travel=follow=Math.min(playback.end,playback.from+Math.max(0,now-playback.start)*.001)
      seek(travel)
-     if(travel===duration)playback=null
+     if(travel===playback.end)playback=null
    }else{
      const target=progress(),rate=16,decay=Math.exp(-rate*dt)
      if(paused||Math.abs(target-travel)<.0003)travel=follow=target
@@ -232,9 +259,12 @@ async function start(){
        follow=target+(follow-target)*decay
      }
    }
-   const t=travel
+   const pendant=travel>=20.6&&travel<25.8
+   const t=pendant||travel>27.9?0:travel
    time.value=t
-   label(t)
+   label(travel)
+   const reveal=step(travel,27.9,30)
+   const home=pendant?0:travel>27.9?step(travel,28.8,29.95):1
    const top=(1-sample(firstWipe,t))*100,bottom=(1-sample(secondWipe,t))*100
    $('intro').style.clipPath='polygon(0 '+(top+14)+'%,100% '+(top-14)+'%,100% '+(bottom-14)+'%,0 '+(bottom+14)+'%)'
    $('intro').style.opacity=1-step(t,4.74,5.35)
@@ -242,16 +272,17 @@ async function start(){
    $('question').setAttribute('aria-hidden',String(t<3.8||t>5.3))
    $('horizon').style.opacity=String(step(t,1.1,3.5))
    $('horizon').style.clipPath='polygon(0 0,100% 0,100% '+(top-14)+'%,0 '+(top+14)+'%)'
-   $('heading').parentElement.style.opacity=1-step(t,2.5,3.5)+step(t,5.48,5.85)
+   $('heading').parentElement.style.opacity=home*(1-step(t,2.5,3.5)+step(t,5.48,5.85))
    $('horizon').firstElementChild.style.transform='scale('+(1+.42*step(t,2,4.3))+')'
-   $('help').style.opacity=1-step(t,0,.68)
+   $('help').style.opacity=home*(1-step(t,0,.68))
    document.querySelector('.brand').style.opacity=1-step(t,4.78,5.1)+step(t,5.52,5.93)
    $('description').style.opacity=step(t,5.3,5.65)*(1-step(Math.abs(sample(galleryTrack,t)-Math.round(sample(galleryTrack,t))),.1,.35))
-   compose(t,camera,id=>{
+   if((travel>=19.4&&travel<20.6)||(travel>=25.8&&travel<=27.9))renderer.clear(true,true,true)
+   else compose(t,camera,id=>{
      camera.position.set(0,0,8)
      if(id===2){
        camera.position.z=Math.max(8.4,2.88+5.87/camera.aspect)
-       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw,sample(liftKeys,t),hovered)
+       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw,sample(liftKeys,t)-4*step(t,17.4,19.4),hovered)
        return
      }
      const big=id===1
@@ -260,13 +291,15 @@ async function start(){
      passage(t,canvas.height,!big)
      const angle=sample(big?largeTurn:smallTurn,t)
      const scale=big?Math.min(1.68,1.48*camera.aspect):.59-.155*step(t,0,3.75)
-     rig.position.y=-.19
-     rig.scale.setScalar(scale)
-     rig.rotation.y=angle+(offset+yaw)*(1-step(t,2,3.6))
+     rig.position.y=pendant?.55-5.4*(1-step(travel,20.6,23.15))+6*step(travel,23.85,25.4):-.19
+     rig.scale.setScalar(pendant?.32*Math.min(1,camera.aspect*1.7):scale*(travel>27.9?reveal:1))
+     rig.rotation.y=angle+(pendant?(1-step(travel,20.6,23.15))*Math.PI*2:travel>27.9?(1-reveal)*Math.PI*2:0)+(offset+yaw)*(1-step(t,2,3.6))
      rig.rotation.x=big?-.065:pitch
      monogram.rotation.y=Math.cos(rig.rotation.y)<0?Math.PI:0
-     rails(big?1:.16*t,angle)
+     rails(big||pendant?1:.16*t,angle)
    })
+   descend(travel)
+   room(travel<23.4?0:travel-6,paused)
  }
  let restoreUI=null
  function suspend(){
@@ -276,6 +309,7 @@ async function start(){
    drag=null
    if(cards.dialog.open)cards.dialog.close()
    $('cardNav').hidden=true
+   document.body.classList.remove('lab')
    restoreUI=fallback()
  }
  function frame(now){

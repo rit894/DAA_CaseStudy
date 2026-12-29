@@ -12,7 +12,7 @@ for(const width of [850,390]){
  await p.goto('http://127.0.0.1:8094/experience/')
  await p.waitForSelector('#still',{state:'hidden',timeout:8000})
  async function snap(t){
-   await p.evaluate(t=>scrollTo(0,t*(document.documentElement.scrollHeight-innerHeight)/17.4),t)
+   await p.evaluate(t=>scrollTo(0,t*(document.documentElement.scrollHeight-innerHeight)/30),t)
    await p.waitForTimeout(280)
    return p.screenshot({path:'node_modules/ref'+width+'-'+t+'.png'})
  }

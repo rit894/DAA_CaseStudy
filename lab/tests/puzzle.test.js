@@ -288,3 +288,42 @@ test('Previous, Next, and Reset deterministically replay walkthrough states', ()
   assert.equal(idx, 0);
   assert.deepEqual(getStepState(ILLUSTRATIVE_PUZZLE, idx), forwardPass1[0]);
 });
+
+test('manual step-by-step solve reaches verified completion and rejects invalid detours', () => {
+  const placed = [];
+  const moveOrder = [
+    [0, 0], // R1C1
+    [3, 1], // R4C2
+    [3, 3], // R4C4
+    [1, 2], // R2C3
+  ];
+
+  // After R1C1, diagonal R2C2 must fail specifically with ADJACENT_DIAGONAL
+  const first = validatePlacement(ILLUSTRATIVE_PUZZLE, placed, moveOrder[0][0], moveOrder[0][1]);
+  assert.equal(first.valid, true);
+  placed.push({ row: moveOrder[0][0], col: moveOrder[0][1] });
+
+  const diagFail = validatePlacement(ILLUSTRATIVE_PUZZLE, placed, 1, 1);
+  assert.equal(diagFail.valid, false);
+  assert.equal(diagFail.reasonCode, 'ADJACENT_DIAGONAL');
+
+  // Row 3 target is 0 -> trying R3C1 fails with ROW_FULL
+  const rowFail = validatePlacement(ILLUSTRATIVE_PUZZLE, placed, 2, 0);
+  assert.equal(rowFail.valid, false);
+  assert.equal(rowFail.reasonCode, 'ROW_FULL');
+
+  // Complete the remaining three valid placements
+  for (let i = 1; i < moveOrder.length; i += 1) {
+    const [r, c] = moveOrder[i];
+    const check = validatePlacement(ILLUSTRATIVE_PUZZLE, placed, r, c);
+    assert.equal(check.valid, true, `expected ${r},${c} valid`);
+    placed.push({ row: r, col: c });
+  }
+
+  const finalEval = evaluateBoard(ILLUSTRATIVE_PUZZLE, placed);
+  assert.equal(finalEval.isComplete, true);
+  assert.equal(finalEval.pairing.isPerfect, true);
+  assert.equal(finalEval.noAdjacency, true);
+  assert.equal(finalEval.allCountsExact, true);
+});
+

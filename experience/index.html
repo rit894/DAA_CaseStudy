@@ -3,11 +3,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Tents & Trees &middot; The opening</title>
+<title>Tents & Trees &middot; Interactive case study</title>
 <style>
 *{box-sizing:border-box}
 html{background:#03070b;color:#e9fcff}
-body{margin:0;height:1360svh;font:11px/1.5 Arial,sans-serif;letter-spacing:.17em;text-transform:uppercase}
+body{margin:0;height:2272svh;font:11px/1.5 Arial,sans-serif;letter-spacing:.17em;text-transform:uppercase}
 main{position:fixed;inset:0;background:radial-gradient(ellipse at 51% 39%,#10202766,transparent 44%),radial-gradient(ellipse at 3% 110%,#103638,transparent 48%),radial-gradient(ellipse at 105% 65%,#1f1531,transparent 50%),#03070b}
 canvas{position:absolute;inset:0;touch-action:pan-y;cursor:grab}
 canvas:active{cursor:grabbing}
@@ -60,7 +60,7 @@ main::after{z-index:1}
 #horizon{overflow:hidden}
 #horizon svg{position:absolute;left:21%;top:26%;width:58%;height:48%;fill:none;stroke:none;opacity:.72;mask-image:radial-gradient(ellipse,#000 15%,transparent 69%)}
 @media(max-aspect-ratio:1/1){#horizon svg{left:-20%;width:140%}#question aside{top:73%;left:5%;width:80%}}
-body{height:1360vh;height:1360svh}
+body{height:2272vh;height:2272svh}
 .recovering>:not(#recovery):not(footer),.recovering footer>div:first-child,.recovering #track{display:none!important}
 .recovering footer{justify-content:flex-end}
 #recovery{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;padding:7vw;text-transform:none;letter-spacing:normal}
@@ -90,6 +90,25 @@ dialog p{font:16px/1.6 system-ui;color:#cbdce5}
  #detailSummary{font-size:17px}dialog p{font-size:15px}
  #description:not(:empty){top:64%}
 }
+#console{position:absolute;z-index:3;top:50%;left:50%;translate:-50% -50%;width:min(92vw,980px);height:min(78svh,700px);border:0;background:transparent;box-shadow:0 18px 90px #05041780;border-radius:24px}
+body.lab header,body.lab footer>div:first-child,body.lab #description{display:none}
+body.lab footer{bottom:1.5%;padding:0 3%;background:none;align-items:center}
+body.lab #track{display:none}
+body.lab button{padding:10px 14px}
+#backLab{display:none}
+body.lab #backLab{display:block}
+@media(max-height:520px),(max-width:500px){
+ #console{width:100%;height:calc(100svh - 60px);top:calc(50% - 26px);border-radius:0}
+}
+@media(max-height:459px){
+ #console{width:100%;height:calc(100svh - 50px);top:calc(50% - 25px)}
+ body.lab footer{bottom:4px}
+}
+#invite{position:absolute;z-index:3;top:63%;width:100%;text-align:center;text-transform:none;letter-spacing:0}
+#invite h2{font:normal clamp(26px,4vw,64px)/1.08 Georgia;margin:0 0 20px;letter-spacing:-.045em}
+#invite button{font:11px monospace;letter-spacing:.13em;text-transform:uppercase;background:#122f30;border-color:#85fce1}
+body.descending footer>div:first-child,body.descending header,body.inviting footer{display:none}
+body.descending main{background:radial-gradient(ellipse at 50% 20%,#113333,transparent 65%),#06090d}
 </style>
 <main>
 <div id="still">T&amp;T</div>
@@ -100,13 +119,15 @@ dialog p{font:16px/1.6 system-ui;color:#cbdce5}
 </defs><rect width="800" height="360" fill="url(#sky)"/><g filter="url(#rough)" fill="#1a2431"><use href="#range"/><use href="#range" transform="translate(0 288) scale(1 -.6)" opacity=".6"/></g></svg></div><div id="intro"><div id="question" aria-hidden="true"><p>One tent<br>per tree.<br>Where?</p><aside>Pair each tree with a tent.<br><br>Respect the row and column totals. Keep every tent apart, even diagonally.</aside></div></div>
 <header><div class="brand"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M1 29 17 3 33 29H1ZM8 29 24 3 39 29H8Z"/></svg>DAA &nbsp; / &nbsp; Case study</div><div><button id="solo" hidden aria-pressed="false">Sculpture only</button> <button id="motion">Pause motion</button></div></header>
 <small id="help">Drag to rotate &nbsp; &middot; &nbsp; Scroll to explore</small>
+<section id="invite" hidden><h2>Shall we play <em>Tents &amp; Trees?</em></h2><button id="playGame">Play now &rarr;</button></section>
+<iframe id="console" hidden inert title="Tents and Trees interactive puzzle" src="../lab/index.html"></iframe>
 <footer><div><small id="chapter">01 / Prologue</small><h1 id="heading">Tents <em>&amp;</em> Trees</h1>
 <nav id="cardNav" aria-label="Gallery cards" hidden>
 <button id="previousCard" aria-label="Previous card">&larr;</button>
 <button id="openCard" aria-haspopup="dialog">Open card</button>
 <button id="nextCard" aria-label="Next card">&rarr;</button>
 </nav></div>
-<div><button id="view">Play transition</button><div id="track"><div id="fill"></div></div></div></footer><p id="description" aria-live="polite"></p>
+<button id="backLab">Back to gallery</button><div><button id="view">Play transition</button><div id="track"><div id="fill"></div></div></div></footer><p id="description" aria-live="polite"></p>
 </main>
 <dialog id="detail" aria-labelledby="detailTitle" aria-describedby="detailSummary">
 <button id="closeDetail" autofocus>Close &times;</button>

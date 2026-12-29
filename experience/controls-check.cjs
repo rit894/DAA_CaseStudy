@@ -1,4 +1,4 @@
-﻿const assert=require('node:assert/strict')
+const assert=require('node:assert/strict')
 const {chromium}=require('playwright-core'),fs=require('node:fs')
 ;(async()=>{
 const path=chromium.executablePath()
@@ -11,7 +11,7 @@ for(const width of [1050,390]){
  page.on('pageerror',e=>{console.log(e.message);errors.push(String(e))})
  await page.goto('http://127.0.0.1:8094/experience/')
  await page.waitForSelector('#still',{state:'hidden'})
- await page.evaluate(()=>scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*8/17.4))
+ await page.evaluate(()=>scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*8/30))
  const heading=t=>page.waitForFunction(title=>document.querySelector('#heading').textContent===title,t)
  await heading('Placement rules')
  const y=await page.evaluate(()=>scrollY)

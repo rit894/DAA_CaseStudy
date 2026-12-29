@@ -6,17 +6,35 @@
     throw new Error('TentsLabPuzzle module failed to load.');
   }
 
+  // Standalone direct-tab preview gets the deep midnight ambient backdrop;
+  // iframe embeds remain 100% transparent so the surrounding 3D chamber shines through.
+  const params = new URLSearchParams(window.location.search);
+  const forceEmbed = params.get('embed') === '1';
+  let isTopWindow = true;
+  try {
+    isTopWindow = window.self === window.top;
+  } catch {
+    isTopWindow = false;
+  }
+  if (isTopWindow && !forceEmbed) {
+    document.documentElement.classList.add('is-standalone');
+  }
+
   const puzzle = P.ILLUSTRATIVE_PUZZLE;
   const size = puzzle.size;
   const treeSet = new Set(puzzle.trees.map((t) => P.keyOf(t.row, t.col)));
+  const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // DOM references
+  const consoleShell = document.getElementById('consoleShell');
   const boardShell = document.getElementById('boardShell');
+  const boardShimmer = document.getElementById('boardShimmer');
   const boardGrid = document.getElementById('boardGrid');
   const boardOverlay = document.getElementById('boardOverlay');
   const stepCounter = document.getElementById('stepCounter');
   const modeBadge = document.getElementById('modeBadge');
   const narrationCard = document.getElementById('narrationCard');
+  const narrationInner = document.getElementById('narrationInner');
   const stepTag = document.getElementById('stepTag');
   const reasonPill = document.getElementById('reasonPill');
   const stepHeading = document.getElementById('stepHeading');
@@ -33,8 +51,7 @@
   const btnUndo = document.getElementById('btnUndo');
   const btnReset = document.getElementById('btnReset');
 
-  // Application state:
-  // stepIndex drives deterministic walkthrough replay.
+  // State: stepIndex drives deterministic walkthrough replay.
   // manualHistory holds optional user cell trials layered cleanly on top;
   // Prev, Next, and Reset always clear manualHistory and replay deterministically.
   const state = {
@@ -43,11 +60,26 @@
     manualHistory: [],
   };
 
-  // Cached DOM nodes for cells & headers
+  // Previous visual snapshot for diff-based targeted microinteractions
+  const prev = {
+    initialized: false,
+    tentKeys: new Set(),
+    rejectedKey: null,
+    rowCounts: new Array(size).fill(0),
+    colCounts: new Array(size).fill(0),
+    rowExact: new Array(size).fill(false),
+    colExact: new Array(size).fill(false),
+    copySignature: '',
+    wasComplete: false,
+  };
+
   const cellButtons = new Map();
+  const cellPieceSlots = new Map();
+  const cellStateCache = new Map();
   const rowHeaders = [];
   const colHeaders = [];
   const dotButtons = [];
+  let svgIdCounter = 0;
 
   function svgEl(tag, attrs) {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -57,125 +89,179 @@
     return el;
   }
 
+  // Original crystalline botanical tree echoing Codex's opalescent forest
   function createTreeIcon() {
+    svgIdCounter += 1;
+    const gId = `tree-grad-${svgIdCounter}`;
     const svg = svgEl('svg', {
       viewBox: '0 0 48 48',
-      class: 'piece-icon',
+      class: 'piece-icon tree-icon',
       'aria-hidden': 'true',
       focusable: 'false',
     });
+
+    const defs = svgEl('defs', {});
+    const grad = svgEl('linearGradient', { id: gId, x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+    grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#9ffaf1' }));
+    grad.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#38b5af' }));
+    grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#184e58' }));
+    defs.appendChild(grad);
+    svg.appendChild(defs);
+
     svg.appendChild(
       svgEl('ellipse', {
         cx: 24,
         cy: 42,
-        rx: 13,
-        ry: 3.2,
-        fill: 'rgba(2, 12, 14, 0.5)',
+        rx: 12,
+        ry: 2.8,
+        fill: 'rgba(118, 235, 223, 0.22)',
       })
     );
-    svg.appendChild(
-      svgEl('rect', {
-        x: 21,
-        y: 33,
-        width: 6,
-        height: 9,
-        rx: 1.5,
-        fill: '#6c4932',
-      })
-    );
+    // Translucent crystal stem
     svg.appendChild(
       svgEl('polygon', {
-        points: '24,18 9,36 39,36',
-        fill: '#134941',
+        points: '22.4,32 25.6,32 26.2,42 21.8,42',
+        fill: 'rgba(182, 236, 240, 0.55)',
       })
     );
+    // Lower prism tier
     svg.appendChild(
       svgEl('polygon', {
-        points: '24,11 12,28 36,28',
-        fill: '#1c6053',
+        points: '24,18 9,35 39,35',
+        fill: `url(#${gId})`,
+        opacity: 0.78,
       })
     );
+    // Middle prism tier
     svg.appendChild(
       svgEl('polygon', {
-        points: '24,4 15,20 33,20',
-        fill: '#2b7d6b',
+        points: '24,11 12.5,27.5 35.5,27.5',
+        fill: `url(#${gId})`,
+        opacity: 0.88,
       })
     );
-    // Subtle sunlit ridge on left slope matching the forest lighting
+    // Crown facet
     svg.appendChild(
       svgEl('polygon', {
-        points: '24,4 15,20 24,20',
-        fill: 'rgba(176, 232, 214, 0.16)',
+        points: '24,3.5 15.5,19.5 32.5,19.5',
+        fill: '#9ef9ef',
+        opacity: 0.94,
+      })
+    );
+    // Sculpted shadow facet on right half
+    svg.appendChild(
+      svgEl('polygon', {
+        points: '24,3.5 24,35 39,35 32.5,19.5',
+        fill: 'rgba(6, 26, 36, 0.28)',
+      })
+    );
+    // Razor-thin luminous ridge along left edge
+    svg.appendChild(
+      svgEl('path', {
+        d: 'M24 3.5 L15.5 19.5 M24 11 L12.5 27.5 M24 18 L9 35',
+        stroke: '#e9ffff',
+        'stroke-opacity': 0.72,
+        'stroke-width': 1,
+        'stroke-linecap': 'round',
+        fill: 'none',
       })
     );
     return svg;
   }
 
+  // Original holographic opalescent A-frame tent pavilion
   function createTentIcon(variant) {
+    svgIdCounter += 1;
     const svg = svgEl('svg', {
       viewBox: '0 0 48 48',
-      class: 'piece-icon',
+      class: 'piece-icon tent-icon',
       'aria-hidden': 'true',
       focusable: 'false',
     });
 
     if (variant === 'solid' || variant === 'manual') {
+      const leftId = `tent-l-${svgIdCounter}`;
+      const rightId = `tent-r-${svgIdCounter}`;
+      const doorId = `tent-d-${svgIdCounter}`;
+      const defs = svgEl('defs', {});
+
+      const gL = svgEl('linearGradient', { id: leftId, x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+      gL.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#f3fcff' }));
+      gL.appendChild(svgEl('stop', { offset: '62%', 'stop-color': '#a4f8ef' }));
+      gL.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#6ad9d2' }));
+
+      const gR = svgEl('linearGradient', { id: rightId, x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+      gR.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#c7b8ff' }));
+      gR.appendChild(svgEl('stop', { offset: '55%', 'stop-color': '#8f7cf2' }));
+      gR.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#4d418c' }));
+
+      const gD = svgEl('linearGradient', { id: doorId, x1: '50%', y1: '0%', x2: '50%', y2: '100%' });
+      gD.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#181026' }));
+      gD.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#f0a4cc', 'stop-opacity': '0.52' }));
+
+      defs.append(gL, gR, gD);
+      svg.appendChild(defs);
+
       svg.appendChild(
         svgEl('ellipse', {
           cx: 24,
-          cy: 40,
+          cy: 40.5,
           rx: 17,
-          ry: 3.5,
-          fill: 'rgba(255, 148, 52, 0.25)',
+          ry: 3.4,
+          fill: 'rgba(182, 162, 255, 0.3)',
         })
       );
       // Crossed ridge poles
       svg.appendChild(
         svgEl('path', {
-          d: 'M21 8 L27 17 M27 8 L21 17',
-          stroke: '#7c4c2e',
-          'stroke-width': 2.2,
+          d: 'M20.5 7.5 L27.5 17 M27.5 7.5 L20.5 17',
+          stroke: '#d8e8f5',
+          'stroke-opacity': 0.78,
+          'stroke-width': 1.8,
           'stroke-linecap': 'round',
         })
       );
-      // Left lit panel
+      // Left opalescent slope
       svg.appendChild(
         svgEl('polygon', {
-          points: '24,11 6,39 24,39',
-          fill: '#ffd085',
+          points: '24,10.5 6,39 24,39',
+          fill: `url(#${leftId})`,
         })
       );
-      // Right warm amber panel
+      // Right violet-prism slope
       svg.appendChild(
         svgEl('polygon', {
-          points: '24,11 24,39 42,39',
-          fill: '#ff9d3b',
+          points: '24,10.5 24,39 42,39',
+          fill: `url(#${rightId})`,
         })
       );
-      // Glowing tent doorway
+      // Doorway with subtle rose inner lantern glow
       svg.appendChild(
         svgEl('polygon', {
           points: '24,22 17,39 31,39',
-          fill: '#472112',
+          fill: `url(#${doorId})`,
         })
       );
-      // Warm rim on doorway
+      // Inner soft lantern orb
       svg.appendChild(
-        svgEl('polygon', {
-          points: '24,22 24,39 31,39',
-          fill: 'rgba(255, 152, 54, 0.28)',
+        svgEl('circle', {
+          cx: 24,
+          cy: 34.5,
+          r: 3.2,
+          fill: '#ffd2ea',
+          opacity: 0.78,
         })
       );
-      // Bottom base line for crisp silhouette
+      // Base hairline
       svg.appendChild(
         svgEl('line', {
-          x1: 5,
+          x1: 5.5,
           y1: 39,
-          x2: 43,
+          x2: 42.5,
           y2: 39,
-          stroke: '#fff4da',
-          'stroke-opacity': 0.55,
-          'stroke-width': 1.5,
+          stroke: '#effaff',
+          'stroke-opacity': 0.68,
+          'stroke-width': 1.3,
           'stroke-linecap': 'round',
         })
       );
@@ -183,17 +269,17 @@
     }
 
     const isReject = variant === 'reject';
-    const strokeColor = isReject ? '#ff7769' : '#ffae56';
+    const strokeColor = isReject ? '#ffc0e1' : '#76ebdf';
     const fillColor = isReject
-      ? 'rgba(255, 119, 105, 0.16)'
-      : 'rgba(255, 174, 86, 0.14)';
+      ? 'rgba(240, 164, 204, 0.16)'
+      : 'rgba(118, 235, 223, 0.12)';
 
     svg.appendChild(
       svgEl('polygon', {
         points: '24,11 7,38 41,38',
         fill: fillColor,
         stroke: strokeColor,
-        'stroke-width': 2.6,
+        'stroke-width': 2.2,
         'stroke-dasharray': isReject ? '4 2.5' : '5 3',
         'stroke-linejoin': 'round',
       })
@@ -203,16 +289,16 @@
         points: '24,24 18,38 30,38',
         fill: 'none',
         stroke: strokeColor,
-        'stroke-width': 1.8,
-        'stroke-opacity': 0.8,
+        'stroke-width': 1.4,
+        'stroke-opacity': 0.75,
       })
     );
     if (isReject) {
       svg.appendChild(
         svgEl('path', {
           d: 'M12 14 L36 38 M36 14 L12 38',
-          stroke: '#ff7769',
-          'stroke-width': 3,
+          stroke: '#ffc0e1',
+          'stroke-width': 2.6,
           'stroke-linecap': 'round',
         })
       );
@@ -224,17 +310,38 @@
     return String(n).padStart(2, '0');
   }
 
+  function retriggerClass(el, className) {
+    if (!el || prefersReduced) return;
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+  }
+
+  function triggerBoardShimmer() {
+    retriggerClass(boardShimmer, 'is-sweeping');
+  }
+
+  function spawnGhost(btn, variant) {
+    if (prefersReduced) return;
+    const ghost = document.createElement('span');
+    ghost.className = 'undo-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.appendChild(createTentIcon(variant));
+    btn.appendChild(ghost);
+    window.setTimeout(() => {
+      if (ghost.parentNode) ghost.remove();
+    }, 280);
+  }
+
   function buildBoard() {
     boardGrid.innerHTML = '';
 
-    // Top-left corner spacer
     const corner = document.createElement('div');
     corner.className = 'corner-header';
     corner.setAttribute('role', 'presentation');
     corner.textContent = 'R/C';
     boardGrid.appendChild(corner);
 
-    // Column headers
     for (let c = 0; c < size; c += 1) {
       const colHead = document.createElement('div');
       colHead.className = 'count-header';
@@ -249,7 +356,6 @@
       boardGrid.appendChild(colHead);
     }
 
-    // Rows + cells
     for (let r = 0; r < size; r += 1) {
       const rowHead = document.createElement('div');
       rowHead.className = 'count-header';
@@ -270,8 +376,37 @@
         btn.className = 'cell';
         btn.dataset.row = String(r);
         btn.dataset.col = String(c);
+        btn.style.setProperty('--r', String(r));
+        btn.style.setProperty('--c', String(c));
         btn.setAttribute('role', 'gridcell');
         btn.setAttribute('tabindex', r === 0 && c === 1 ? '0' : '-1');
+
+        const coordSpan = document.createElement('span');
+        coordSpan.className = 'cell-coord';
+        coordSpan.setAttribute('aria-hidden', 'true');
+        coordSpan.textContent = `${r + 1},${c + 1}`;
+
+        const slot = document.createElement('span');
+        slot.className = 'piece-slot';
+
+        const badge = document.createElement('span');
+        badge.className = 'cell-badge';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.hidden = true;
+
+        btn.append(coordSpan, slot, badge);
+
+        // Pre-populate persistent crystalline trees so gentle sway never resets between steps
+        if (treeSet.has(key)) {
+          const swayDur = (6.6 + ((r * 3 + c) % 4) * 0.45).toFixed(2) + 's';
+          const swayDelay = (-1.1 * ((r + c * 2) % 5)).toFixed(2) + 's';
+          btn.style.setProperty('--sway-dur', swayDur);
+          btn.style.setProperty('--sway-delay', swayDelay);
+          slot.appendChild(createTreeIcon());
+          cellStateCache.set(key, 'tree');
+        } else {
+          cellStateCache.set(key, 'empty');
+        }
 
         btn.addEventListener('click', () => onCellActivate(r, c));
         btn.addEventListener('focus', () => {
@@ -281,8 +416,14 @@
         btn.addEventListener('keydown', (e) => onGridKeyDown(e, r, c));
 
         cellButtons.set(key, btn);
+        cellPieceSlots.set(key, { slot, badge });
         boardGrid.appendChild(btn);
       }
+    }
+
+    if (!prefersReduced) {
+      boardGrid.classList.add('is-entering');
+      window.setTimeout(() => boardGrid.classList.remove('is-entering'), 900);
     }
   }
 
@@ -474,7 +615,6 @@
       return;
     }
 
-    // Clicking an existing tent removes it in manual mode so learners can experiment & undo.
     if (tentIndex !== -1) {
       const nextTents = currentTents.filter((_, i) => i !== tentIndex);
       state.manualHistory.push({
@@ -482,7 +622,7 @@
         kind: 'undo',
         tag: `Manual · Removed ${coord}`,
         heading: `Removed tent at ${coord}`,
-        narration: `Removed tent at ${coord}. Press Undo to bring it back, or use Next, Previous, or Reset to replay the walkthrough.`,
+        narration: `Removed tent at ${coord}. Press Undo to restore it, or use Prev, Next, or Reset to replay the walkthrough.`,
         undoneCell: { row, col },
         reasonPill: { text: 'Removed', tone: 'info' },
       });
@@ -495,7 +635,7 @@
       state.manualHistory.push({
         tents: currentTents.map((t) => ({ ...t })),
         kind: 'manual-reject',
-        tag: `Manual · Rejected`,
+        tag: 'Manual · Rejected',
         heading: `Cannot place at ${coord}`,
         narration: check.reason,
         rejected: { row, col },
@@ -517,7 +657,7 @@
       state.manualHistory.push({
         tents: nextTents,
         kind: 'complete',
-        tag: `Manual · Solved`,
+        tag: 'Manual · Solved',
         heading: 'Valid completion',
         narration: `Placed ${coord}. All four trees pair orthogonally one-to-one, no tents touch, and every row and column count matches.`,
         activeCell: { row, col },
@@ -539,12 +679,15 @@
     render();
   }
 
-  function goToStep(index) {
+  function goToStep(index, options = {}) {
     state.manualHistory = [];
     state.stepIndex = Math.max(0, Math.min(puzzle.steps.length - 1, index));
     const focusTarget = puzzle.steps[state.stepIndex].focusCell;
     if (focusTarget) {
       state.focusedCell = { row: focusTarget.row, col: focusTarget.col };
+    }
+    if (options.shimmer) {
+      triggerBoardShimmer();
     }
     render();
   }
@@ -558,7 +701,7 @@
   }
 
   function handleReset() {
-    goToStep(P.getResetStepIndex());
+    goToStep(P.getResetStepIndex(), { shimmer: true });
   }
 
   function handleUndo() {
@@ -567,7 +710,6 @@
       render();
       return;
     }
-    // In walkthrough mode, Undo from the rejected step advances deterministically to the Undo step.
     const current = P.getStepState(puzzle, state.stepIndex);
     if (current.step.kind === 'reject') {
       const undoIdx = puzzle.steps.findIndex((s) => s.kind === 'undo');
@@ -597,8 +739,7 @@
       `0 0 ${shellRect.width} ${shellRect.height}`
     );
 
-    // Draw orthogonal tree-tent pairing tethers across the shared cell edge
-    function drawEdgeTether(a, b, className, showDot) {
+    const drawEdgeTether = (a, b, className, showDot) => {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const x1 = a.x + dx * 0.34;
@@ -618,16 +759,19 @@
           })
         );
       }
-    }
+    };
+
+    const tetherClass = view.evaluation.isComplete
+      ? 'pair-line is-complete'
+      : 'pair-line';
 
     for (const pair of view.evaluation.pairing.pairs) {
       const a = cellCenterRelativeToShell(pair.tree.row, pair.tree.col);
       const b = cellCenterRelativeToShell(pair.tent.row, pair.tent.col);
       if (!a || !b) continue;
-      drawEdgeTether(a, b, 'pair-line', true);
+      drawEdgeTether(a, b, tetherClass, true);
     }
 
-    // Draw preview tether on candidate step
     if (view.candidate && view.candidateCheck && view.candidateCheck.pairedTree) {
       const a = cellCenterRelativeToShell(
         view.candidateCheck.pairedTree.row,
@@ -639,7 +783,6 @@
       }
     }
 
-    // Draw conflict connector across the shared touching corner/edge
     if (view.rejected && view.conflictCells.length > 0) {
       const from = cellCenterRelativeToShell(view.rejected.row, view.rejected.col);
       if (from) {
@@ -651,33 +794,21 @@
           if (!to) continue;
           const dx = to.x - from.x;
           const dy = to.y - from.y;
-          const x1 = from.x + dx * 0.24;
-          const y1 = from.y + dy * 0.24;
-          const x2 = from.x + dx * 0.76;
-          const y2 = from.y + dy * 0.76;
+          const x1 = from.x + dx * 0.29;
+          const y1 = from.y + dy * 0.29;
+          const x2 = from.x + dx * 0.71;
+          const y2 = from.y + dy * 0.71;
           const mx = (from.x + to.x) / 2;
           const my = (from.y + to.y) / 2;
           boardOverlay.appendChild(
-            svgEl('line', {
-              x1,
-              y1,
-              x2,
-              y2,
-              class: 'conflict-halo',
-            })
+            svgEl('line', { x1, y1, x2, y2, class: 'conflict-halo' })
           );
           boardOverlay.appendChild(
-            svgEl('line', {
-              x1,
-              y1,
-              x2,
-              y2,
-              class: 'conflict-line',
-            })
+            svgEl('line', { x1, y1, x2, y2, pathLength: 1, class: 'conflict-line' })
           );
           boardOverlay.appendChild(
             svgEl('polygon', {
-              points: `${mx},${my - 6} ${mx + 6},${my} ${mx},${my + 6} ${mx - 6},${my}`,
+              points: `${mx},${my - 5.5} ${mx + 5.5},${my} ${mx},${my + 5.5} ${mx - 5.5},${my}`,
               class: 'conflict-diamond',
             })
           );
@@ -693,7 +824,21 @@
       el.classList.toggle('is-conflict', view.rowConflict === r);
       el.querySelector('.count-ratio').textContent = `${status.count}/${status.target}`;
       el.querySelector('.count-flag').textContent =
-        status.status === 'exact' ? '✓' : status.status === 'over' || view.rowConflict === r ? '!' : '';
+        status.status === 'exact'
+          ? '✓'
+          : status.status === 'over' || view.rowConflict === r
+            ? '!'
+            : '';
+
+      if (prev.initialized && prev.rowCounts[r] !== status.count) {
+        retriggerClass(el, 'anim-tick');
+      }
+      if (prev.initialized && !prev.rowExact[r] && status.status === 'exact') {
+        retriggerClass(el, 'anim-satisfied');
+      }
+      prev.rowCounts[r] = status.count;
+      prev.rowExact[r] = status.status === 'exact';
+
       const suffix =
         status.status === 'exact'
           ? 'target met'
@@ -712,7 +857,21 @@
       el.classList.toggle('is-conflict', view.colConflict === c);
       el.querySelector('.count-ratio').textContent = `${status.count}/${status.target}`;
       el.querySelector('.count-flag').textContent =
-        status.status === 'exact' ? '✓' : status.status === 'over' || view.colConflict === c ? '!' : '';
+        status.status === 'exact'
+          ? '✓'
+          : status.status === 'over' || view.colConflict === c
+            ? '!'
+            : '';
+
+      if (prev.initialized && prev.colCounts[c] !== status.count) {
+        retriggerClass(el, 'anim-tick');
+      }
+      if (prev.initialized && !prev.colExact[c] && status.status === 'exact') {
+        retriggerClass(el, 'anim-satisfied');
+      }
+      prev.colCounts[c] = status.count;
+      prev.colExact[c] = status.status === 'exact';
+
       const suffix =
         status.status === 'exact'
           ? 'target met'
@@ -737,11 +896,15 @@
     const conflictSet = new Set(
       view.conflictCells.map((c) => P.keyOf(c.row, c.col))
     );
+    const nextRejectedKey = view.rejected
+      ? P.keyOf(view.rejected.row, view.rejected.col)
+      : null;
 
     for (let r = 0; r < size; r += 1) {
       for (let c = 0; c < size; c += 1) {
         const key = P.keyOf(r, c);
         const btn = cellButtons.get(key);
+        const { slot, badge } = cellPieceSlots.get(key);
         const isTree = treeSet.has(key);
         const isTent = tentSet.has(key);
         const isCandidate =
@@ -758,42 +921,81 @@
           view.highlightTree.col === c;
         const isConflictSource = isTent && conflictSet.has(key);
 
-        btn.className = 'cell';
-        btn.innerHTML = '';
+        const prevVisual = cellStateCache.get(key);
+        const nextVisual = isTree
+          ? 'tree'
+          : isTent
+            ? view.isManual
+              ? 'tent-manual'
+              : 'tent-solid'
+            : isRejected
+              ? 'reject'
+              : isCandidate
+                ? 'candidate'
+                : 'empty';
 
-        const coordSpan = document.createElement('span');
-        coordSpan.className = 'cell-coord';
-        coordSpan.setAttribute('aria-hidden', 'true');
-        coordSpan.textContent = `${r + 1},${c + 1}`;
-        btn.appendChild(coordSpan);
+        // Trigger smooth non-blocking ghost dissolve when clearing a tent or rejected attempt
+        if (prev.initialized && nextVisual === 'empty') {
+          if (prevVisual === 'tent-solid' || prevVisual === 'tent-manual') {
+            spawnGhost(btn, 'solid');
+          } else if (prevVisual === 'reject') {
+            spawnGhost(btn, 'reject');
+          }
+        }
+
+        // Only replace SVG slot content when visual kind changes so tree sway & steady tents never flicker
+        if (!isTree && prevVisual !== nextVisual) {
+          slot.innerHTML = '';
+          if (nextVisual === 'tent-solid' || nextVisual === 'tent-manual') {
+            slot.appendChild(createTentIcon(view.isManual ? 'manual' : 'solid'));
+          } else if (nextVisual === 'reject') {
+            slot.appendChild(createTentIcon('reject'));
+          } else if (nextVisual === 'candidate') {
+            slot.appendChild(createTentIcon('candidate'));
+          }
+        }
+        cellStateCache.set(key, nextVisual);
+
+        btn.classList.toggle('is-tree', isTree);
+        btn.classList.toggle('is-highlight-tree', Boolean(isTree && isHighlightTree));
+        btn.classList.toggle('is-tent', isTent);
+        btn.classList.toggle('is-active', Boolean(isTent && isActive));
+        btn.classList.toggle('is-manual', Boolean(isTent && view.isManual));
+        btn.classList.toggle('is-conflict-source', Boolean(isConflictSource));
+        btn.classList.toggle('is-complete-pop', Boolean(isTent && view.evaluation.isComplete));
+        btn.classList.toggle('is-candidate', Boolean(!isTree && !isTent && isCandidate));
+        btn.classList.toggle('is-rejected', Boolean(!isTree && !isTent && isRejected));
+        btn.classList.toggle('is-undone', Boolean(!isTree && !isTent && !isRejected && !isCandidate && isUndone));
+
+        // Materialize newly placed tents
+        if (prev.initialized && isTent && !prev.tentKeys.has(key)) {
+          retriggerClass(btn, 'anim-materialize');
+        }
+        // Refined rejection shake on newly triggered rejection cell
+        if (prev.initialized && isRejected && prev.rejectedKey !== nextRejectedKey) {
+          retriggerClass(btn, 'anim-reject');
+        }
+
+        // Corner status badge (color + symbol)
+        badge.className = 'cell-badge';
+        badge.hidden = true;
+        badge.textContent = '';
 
         const labelParts = [`Row ${r + 1}, Column ${c + 1}`];
 
         if (isTree) {
-          btn.classList.add('is-tree');
-          if (isHighlightTree) btn.classList.add('is-highlight-tree');
-          btn.appendChild(createTreeIcon());
           const pairedTent = pairByTree.get(key);
           if (pairedTent) {
             labelParts.push(
               `Tree, paired with tent ${P.labelOf(pairedTent.row, pairedTent.col)}`
             );
-            const badge = document.createElement('span');
-            badge.className = 'cell-badge badge-ok';
-            badge.setAttribute('aria-hidden', 'true');
+            badge.classList.add('badge-ok');
             badge.textContent = '✓';
-            btn.appendChild(badge);
+            badge.hidden = false;
           } else {
             labelParts.push('Tree, awaiting an orthogonal tent');
           }
         } else if (isTent) {
-          btn.classList.add('is-tent');
-          if (isActive) btn.classList.add('is-active');
-          if (isConflictSource) btn.classList.add('is-conflict-source');
-          if (view.isManual) btn.classList.add('is-manual');
-          if (view.evaluation.isComplete) btn.classList.add('is-complete-pop');
-          btn.appendChild(createTentIcon(view.isManual ? 'manual' : 'solid'));
-
           const pairedTree = pairByTent.get(key);
           if (pairedTree) {
             labelParts.push(
@@ -806,47 +1008,30 @@
             labelParts.push('conflicts with attempted placement');
           }
           if (view.evaluation.isComplete) {
-            const badge = document.createElement('span');
-            badge.className = 'cell-badge badge-ok';
-            badge.setAttribute('aria-hidden', 'true');
+            badge.classList.add('badge-ok');
             badge.textContent = '✓';
-            btn.appendChild(badge);
+            badge.hidden = false;
           } else if (view.isManual) {
-            const badge = document.createElement('span');
-            badge.className = 'cell-badge badge-manual';
-            badge.setAttribute('aria-hidden', 'true');
+            badge.classList.add('badge-manual');
             badge.textContent = '•';
-            btn.appendChild(badge);
+            badge.hidden = false;
           }
         } else if (isRejected) {
-          btn.classList.add('is-rejected');
-          btn.appendChild(createTentIcon('reject'));
-          const badge = document.createElement('span');
-          badge.className = 'cell-badge badge-reject';
-          badge.setAttribute('aria-hidden', 'true');
+          badge.classList.add('badge-reject');
           badge.textContent = '×';
-          btn.appendChild(badge);
+          badge.hidden = false;
           labelParts.push(
-            view.rejectedCheck
-              ? view.rejectedCheck.reason
-              : 'Rejected placement'
+            view.rejectedCheck ? view.rejectedCheck.reason : 'Rejected placement'
           );
         } else if (isCandidate) {
-          btn.classList.add('is-candidate');
-          btn.appendChild(createTentIcon('candidate'));
-          const badge = document.createElement('span');
-          badge.className = 'cell-badge badge-candidate';
-          badge.setAttribute('aria-hidden', 'true');
+          badge.classList.add('badge-candidate');
           badge.textContent = '?';
-          btn.appendChild(badge);
+          badge.hidden = false;
           labelParts.push('Candidate tent placement, passes all rules');
         } else if (isUndone) {
-          btn.classList.add('is-undone');
-          const badge = document.createElement('span');
-          badge.className = 'cell-badge badge-undo';
-          badge.setAttribute('aria-hidden', 'true');
+          badge.classList.add('badge-undo');
           badge.textContent = '↶';
-          btn.appendChild(badge);
+          badge.hidden = false;
           labelParts.push('Empty ground, previous rejected attempt undone');
         } else {
           labelParts.push('Empty ground, activate to try placing a tent');
@@ -855,6 +1040,9 @@
         btn.setAttribute('aria-label', labelParts.join('. '));
       }
     }
+
+    prev.tentKeys = tentSet;
+    prev.rejectedKey = nextRejectedKey;
     updateRovingTabIndex();
   }
 
@@ -903,6 +1091,12 @@
     const view = getActiveView();
     const total = puzzle.steps.length;
 
+    consoleShell.dataset.complete = String(view.evaluation.isComplete);
+    if (prev.initialized && !prev.wasComplete && view.evaluation.isComplete) {
+      triggerBoardShimmer();
+    }
+    prev.wasComplete = view.evaluation.isComplete;
+
     stepCounter.textContent = `${formatStepNumber(state.stepIndex + 1)} / ${formatStepNumber(total)}`;
     modeBadge.hidden = !view.isManual;
 
@@ -918,6 +1112,12 @@
     }
     stepHeading.textContent = view.heading;
     stepNarration.textContent = view.narration;
+
+    const copySig = `${view.tag}|${view.heading}|${view.narration}`;
+    if (prev.initialized && prev.copySignature !== copySig) {
+      retriggerClass(narrationInner, 'anim-copy');
+    }
+    prev.copySignature = copySig;
 
     renderHeaders(view);
     renderCells(view);
@@ -937,7 +1137,8 @@
       state.manualHistory.length === 0 && view.base.step.kind !== 'reject';
     btnReset.disabled = state.stepIndex === 0 && state.manualHistory.length === 0;
 
-    // Schedule overlay geometry after layout settles
+    prev.initialized = true;
+
     renderOverlay(view);
     window.requestAnimationFrame(() => renderOverlay(view));
   }
