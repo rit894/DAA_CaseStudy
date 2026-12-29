@@ -1,3 +1,4 @@
+import {controls} from './controls.js'
 import {buildGallery,chapters} from './sculpture.js'
 import {makeRails} from './rails.js'
 import {sample,compositor,duration,cuts,galleryTrack,smallTurn,largeTurn,firstWipe,secondWipe} from './timeline.js'
@@ -115,7 +116,8 @@ async function start(){
  scene.add(dust)
  const passage=createPassage(scene,time)
  const galleryScene=new T.Scene()
- const gallery=buildGallery(galleryScene)
+ const {panels,render:gallery}=buildGallery(galleryScene)
+ let hovered=-1
  const compose=compositor(renderer,[scene,galleryScene])
  // Prepare all three cards while the opening is onscreen. Otherwise the first
  // scroll into each panel pays for a texture upload and shader compilation.
@@ -170,6 +172,7 @@ async function start(){
    setText('motion',paused?'Play motion':'Pause motion')
    setText('view',playback?'Stop transition':t>=duration-.015?'Return to start':paused?'Next scene':'Play transition')
    $('fill').style.transform='scaleX('+t/duration+')'
+   hovered=cards.update(chapter,active&&!solo)
    $('solo').hidden=!active
    document.body.classList.toggle('gallery',active)
    setText('chapter',active?'0'+(chapter+1)+' / 0'+chapters.length:'01 / Prologue')
@@ -181,6 +184,7 @@ async function start(){
  $('motion').onclick=()=>{paused=!paused;stop()}
  reduced.onchange=()=>{paused=reduced.matches;stop()}
  const seek=t=>scrollTo(0,range*t/duration)
+ const cards=controls(canvas,camera,panels,seek,stop,()=>paused)
  $('view').onclick=()=>{
    if(playback){stop();return}
    const from=progress()
@@ -210,6 +214,7 @@ async function start(){
  const liftKeys=[[4.7,.92],[4.96,.435],[5.26,.218],[5.65,.018],[6,-.025],[6.8,0]]
  const textKeys=[[3.62,62],[4,18],[4.5,1],[4.94,-17],[5.25,-45],[5.54,-82]]
  function renderFrame(now){
+   if(cards.dialog.open)return
    const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
    if(!paused){
      const ease=1-Math.exp(-dt*5)
@@ -246,7 +251,7 @@ async function start(){
      camera.position.set(0,0,8)
      if(id===2){
        camera.position.z=Math.max(8.4,2.88+5.87/camera.aspect)
-       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw,sample(liftKeys,t))
+       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw,sample(liftKeys,t),hovered)
        return
      }
      const big=id===1
@@ -269,6 +274,8 @@ async function start(){
    renderer.setAnimationLoop(null)
    playback=null
    drag=null
+   if(cards.dialog.open)cards.dialog.close()
+   $('cardNav').hidden=true
    restoreUI=fallback()
  }
  function frame(now){

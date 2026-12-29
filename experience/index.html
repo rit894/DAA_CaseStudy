@@ -66,6 +66,30 @@ body{height:1360vh;height:1360svh}
 #recovery{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;padding:7vw;text-transform:none;letter-spacing:normal}
 #recovery h2{font:normal clamp(32px,6vw,78px) Georgia;margin:0}
 #recovery p{max-width:34em;font:18px/1.6 system-ui;color:#bde9ea}
+
+#cardNav{display:flex;gap:6px;align-items:center;margin-top:9px}
+#cardNav[hidden]{display:none}
+#cardNav button{min-height:42px}
+#cardNav button:disabled{opacity:.4;cursor:default}
+#openCard{border-color:#99dcd487;color:#bdfff6}
+button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+html:has(dialog[open]){overflow:hidden}
+dialog{width:min(820px,92vw);max-height:89svh;padding:clamp(23px,5vw,58px);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:24px;color:#effaff;background:radial-gradient(ellipse at 88% 42%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),#080f19f5;box-shadow:0 22px 90px #000a;overscroll-behavior:contain}
+dialog::backdrop{background:#030810aa;backdrop-filter:blur(9px)}
+#detailNumber{color:var(--accent);display:block;padding-right:60px}
+#closeDetail{position:absolute;right:18px;top:18px;min-height:42px}
+#detailArt{position:absolute;inset:15% 1% 7% 59%;background-size:auto 100%;background-position:98% center;background-repeat:no-repeat;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000 18%)}
+dialog article{position:relative;width:60%;letter-spacing:0;text-transform:none}
+dialog h2{font:normal clamp(36px,5vw,62px)/1 Georgia;letter-spacing:-.045em;margin:34px 0 20px}
+dialog p{font:16px/1.6 system-ui;color:#cbdce5}
+#detailSummary{font-size:19px;color:var(--accent)}
+@media(max-width:650px){
+ #cardNav{gap:3px}#cardNav button{padding:7px;min-width:34px}
+ #detailArt{position:relative;inset:auto;margin:14px auto 0;width:150px;height:148px}
+ dialog article{width:100%}dialog h2{margin:8px 0}
+ #detailSummary{font-size:17px}dialog p{font-size:15px}
+ #description:not(:empty){top:64%}
+}
 </style>
 <main>
 <div id="still">T&amp;T</div>
@@ -76,9 +100,19 @@ body{height:1360vh;height:1360svh}
 </defs><rect width="800" height="360" fill="url(#sky)"/><g filter="url(#rough)" fill="#1a2431"><use href="#range"/><use href="#range" transform="translate(0 288) scale(1 -.6)" opacity=".6"/></g></svg></div><div id="intro"><div id="question" aria-hidden="true"><p>One tent<br>per tree.<br>Where?</p><aside>Pair each tree with a tent.<br><br>Respect the row and column totals. Keep every tent apart, even diagonally.</aside></div></div>
 <header><div class="brand"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M1 29 17 3 33 29H1ZM8 29 24 3 39 29H8Z"/></svg>DAA &nbsp; / &nbsp; Case study</div><div><button id="solo" hidden aria-pressed="false">Sculpture only</button> <button id="motion">Pause motion</button></div></header>
 <small id="help">Drag to rotate &nbsp; &middot; &nbsp; Scroll to explore</small>
-<footer><div><small id="chapter">01 / Prologue</small><h1 id="heading">Tents <em>&amp;</em> Trees</h1></div>
+<footer><div><small id="chapter">01 / Prologue</small><h1 id="heading">Tents <em>&amp;</em> Trees</h1>
+<nav id="cardNav" aria-label="Gallery cards" hidden>
+<button id="previousCard" aria-label="Previous card">&larr;</button>
+<button id="openCard" aria-haspopup="dialog">Open card</button>
+<button id="nextCard" aria-label="Next card">&rarr;</button>
+</nav></div>
 <div><button id="view">Play transition</button><div id="track"><div id="fill"></div></div></div></footer><p id="description" aria-live="polite"></p>
 </main>
+<dialog id="detail" aria-labelledby="detailTitle" aria-describedby="detailSummary">
+<button id="closeDetail" autofocus>Close &times;</button>
+<small id="detailNumber"></small><div id="detailArt" aria-hidden="true"></div>
+<article><h2 id="detailTitle"></h2><p id="detailSummary"></p><p id="detailNote"></p></article>
+</dialog>
 <script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
 <script type="module" src="opening.js"></script>
 </html>

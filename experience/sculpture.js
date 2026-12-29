@@ -90,7 +90,7 @@ export function buildGallery(scene){
       }`
   }))
   root.add(dust)
-  return (orbit,camera,time,solo,drag,pointer,lift)=>{
+  const render=(orbit,camera,time,solo,drag,pointer,lift,hovered)=>{
     const span=2*camera.position.z*Math.tan(camera.fov*Math.PI/360)
     const faceHeight=span*(1-radius/camera.position.z)
     const portrait=T.MathUtils.smoothstep(1-camera.aspect,.08,.52)
@@ -111,7 +111,8 @@ export function buildGallery(scene){
       // Tip the faces slightly inward so the neighbor reads in perspective.
       group.rotation.y=spacing*i-.56*Math.sin(a)-.085
       group.renderOrder=100+Math.round(Math.cos(a)*40)
-      update({time,focus:Math.max(0,Math.cos(a)),hover:0})
+      update({time,focus:Math.max(0,Math.cos(a)),hover:i===hovered?1:0})
     })
   }
+  return {panels,render}
 }

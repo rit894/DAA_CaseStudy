@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // A cut marquise with a raised crown, a recessed pavilion and a pointed tip.
 function cut(){
-  const outline=[[0,0],[.19,.19],[.245,.56],[.16,.82],[0,1],[-.16,.82],[-.245,.56],[-.19,.19]]
+  const outline=[[0,0],[.26,.19],[.265,.56],[.16,.82],[0,1],[-.16,.82],[-.265,.56],[-.26,.19]]
   const vertices=[]
   const edge=i=>{
     const [x,y]=outline[i%8]
@@ -43,7 +43,7 @@ export function garden(root){
   const palette=[0x83dfff,0xff83ce,0xaf82ff,0x55ffe8,0xffb9aa]
   // Independent rosettes and chips suspended in two discontinuous banks.
   const originalCount=35, extraCount=23
-  const gaps=new Set([3,11,19,27,37,43,49,55])
+  const gaps=new Set([3,6,8,11,14,16,17,19,22,24,27,30,32,33,37,39,40,43,45,46,49,51,52,54,55,57])
   for(let i=0;i<originalCount+extraCount;i++){
     const outer=i>=originalCount
     const level=outer?(i-originalCount+.5)*(originalCount-1)/extraCount:i
@@ -72,7 +72,8 @@ export function garden(root){
       append(template.clone().scale(k*1.12,k,k).rotateX(tilt).rotateZ(angle)
         .applyMatrix4(orientation),inner?0xbadfff:hue,center,axis,(inner?.42:0)+.1*Math.sin(j+i))
     }
-    append(quartz.clone().scale(.19,.19,.25).translate(0,0,.17).applyMatrix4(orientation),0xffd786)
+    append(quartz.clone().scale(.32,.32,.13).applyMatrix4(orientation),hue)
+    append(quartz.clone().scale(.25,.25,.25).translate(0,0,.17).applyMatrix4(orientation),0xffd786)
     for(let j=0;j<chips;j++){
       const s=.008+.044*rand()**3
       const spread=.19+.49*rand()
@@ -81,7 +82,7 @@ export function garden(root){
     }
     // Two loose sprays of tapered crystal shards just beyond the petal tips.
     const savedSeed=seed
-    for(let j=0;j<(outer?18:24);j++){
+    for(let j=0;j<(outer?30:36);j++){
       const angle=a+(j%2)*Math.PI+.92*(rand()-.5)
       const reach=size*(.9+.85*rand())
       const width=.012+.029*rand()**2
