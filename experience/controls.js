@@ -1,16 +1,8 @@
 ﻿import * as T from 'three'
-import {chapters} from './sculpture.js'
-import {cuts} from './timeline.js'
+import {chapters,notes} from './content.js'
+import {cuts} from './navigation.js'
 
-const notes=[
-  'Start with one tree. Check the squares directly above, below, left and right. A diagonal square cannot pair with that tree.',
-  'A placed tent rules out all eight surrounding squares for other tents. When a row reaches its target, rule out every remaining square in that row too.',
-  'Imagine a tree with two possible neighbors. Try the left square first. If another tree loses its only available square, undo the move and try the right square.',
-  'Each branch represents a choice of where to pitch a tent. Following one branch adds a placement to the current board.',
-  'Keep track of what each placement changed. When a choice fails, restore the previous board and try the next available square.',
-  'Suppose a row still needs two tents but only one legal square remains. No continuation can fill the row, so stop exploring that branch.',
-  'Check every row and column total, then check that no two tents touch. Finally, verify that each tree can be paired with a different adjacent tent.'
-]
+
 const $=id=>document.getElementById(id)
 
 export function controls(canvas,camera,panels,seek,stop,paused){
@@ -36,11 +28,13 @@ export function controls(canvas,camera,panels,seek,stop,paused){
     stop()
     returnTo=origin
     const [title,summary]=chapters[index]
-    $('detailNumber').textContent='0'+(index+1)+' / 0'+chapters.length+(index>2?'   ·   Sample':'   ·   Tents & Trees')
+    $('detailNumber').textContent='0'+(index+1)+' / 0'+chapters.length+('   ·   BEAM DUEL')
     $('detailTitle').textContent=title
+    $('detailSummary').classList.toggle('roster',index===1)
     $('detailSummary').textContent=summary
     $('detailNote').textContent=notes[index]
-    $('detailArt').style.backgroundImage='url('+art[index].toDataURL()+')'
+    $('detailArt').hidden=index===2||index===3
+    $('detailArt').replaceChildren(art[index])
     dialog.style.setProperty('--accent',['#76ebdf','#c5b3ff','#f0a8cc','#bca7ff','#ffc480','#7eeeff','#ffa2d1'][index])
     dialog.showModal()
     dialog.scrollTop=0

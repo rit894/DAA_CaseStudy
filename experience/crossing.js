@@ -24,7 +24,7 @@ export function crossing(renderer){
   varying vec2 v;
   uniform sampler2D source,below;
   uniform float crest;
-  uniform float level,t;
+  uniform float level,t,spread;
   float wave(vec2 p){
    return sin(p.x*8.+sin(p.y*11.+t*3.))+sin(p.y*15.+p.x*4.-t*2.)+.42*sin(p.y*33.+p.x*19.+t*4.);
   }
@@ -114,11 +114,11 @@ export function crossing(renderer){
  ctx.fillStyle=ctx.strokeStyle='#e1faf4'
  ctx.lineWidth=3
  ctx.font='56px monospace'
- ctx.fillText('THE',456,211);ctx.fillText('LAB',411,269)
+ ctx.fillText('BEAM',409,211);ctx.fillText('DUEL',409,269)
  ctx.beginPath();ctx.arc(710,220,97,0,Math.PI*2);ctx.stroke()
  ctx.beginPath();ctx.moveTo(670,220);ctx.lineTo(750,220);ctx.moveTo(710,180);ctx.lineTo(710,260);ctx.stroke()
  ctx.font='24px monospace'
- for(const [i,line] of ['ONE TENT PER TREE.','COUNT THE ROWS.','KEEP TENTS APART.'].entries())ctx.fillText(line,869,191+i*35)
+ for(const [i,line] of ['SHARE THE CLUES.','GUESS PRIVATELY.','THREE HIDDEN BALLS.'].entries())ctx.fillText(line,869,191+i*35)
  const ink=new T.CanvasTexture(map)
  ink.colorSpace=T.SRGBColorSpace
  const text=new T.Mesh(new T.PlaneGeometry(5,1.53),new T.MeshBasicMaterial({map:ink,transparent:true,depthWrite:false}))

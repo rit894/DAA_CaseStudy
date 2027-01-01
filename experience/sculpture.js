@@ -4,16 +4,9 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createPanel} from '../gallery/panel.js'
 
-export const chapters=[
-  ['The puzzle','Pair each tree with one tent in a neighboring square.'],
-  ['Placement rules','Tents cannot touch, even diagonally. Match the row and column totals.'],
-  ['Walkthrough','Try a placement, spot a conflict and undo the move.'],
-  ['Search paths','Follow a branch from the first choice to a possible solution.'],
-  ['Backtracking','Return to the last fork and explore another route.'],
-  ['Pruning','Remove choices that would exceed a row or column limit.'],
-  ['Final pattern','Trace how the remaining placements fit together.']
-]
-export function buildGallery(scene){
+import {chapters} from './content.js'
+import {mountBoard} from './board.js'
+export function buildGallery(scene,font){
   const root=new T.Group(), sculpture=new T.Group()
   root.position.y=-22
   scene.add(root)
@@ -34,8 +27,12 @@ export function buildGallery(scene){
   const spiral=new T.Group()
   root.add(spiral)
   const radius=2.88,pitch=1.02,spacing=1.51,first=2.48
+  const badges=[null,null,'03  /  HOW TO PLAY','04  /  BEAM DUEL','05  /  SEARCH','06  /  PLANNED','07  /  PLANNED']
+  const boards=[]
   const panels=chapters.map(([title,subtitle],i)=>{
-    const panel=createPanel({title,subtitle,variant:i-2})
+    const board=i===2||i===3
+    const panel=createPanel({title,subtitle,variant:i-2,eyebrow:badges[i],board})
+    if(board)boards.push(mountBoard(panel.group,font))
     const angle=i*spacing
     panel.group.position.set(radius*Math.sin(angle),-first-i*pitch,radius*Math.cos(angle))
     panel.group.rotation.set(0,angle,-.028,'YXZ')
@@ -122,5 +119,5 @@ export function buildGallery(scene){
   // The socket and the final vertebra share one transform throughout the descent.
   const socket=new T.Group()
   root.add(socket)
-  return {panels,render,socket}
+  return {panels,render,socket,boards}
 }

@@ -17,8 +17,6 @@ export function sample(keys,t){
   return T.MathUtils.lerp(keys[i][1],keys[i+1][1],u*u*(3-2*u))+
     dt*u*(1-u)*((1-u)*tangent(i)-u*tangent(i+1))
 }
-export const duration=30
-export const cuts=[0,4.5,5.65,8,9.8,11.9,13.7,15.5,17.4,23.4,26.4,duration]
 export const smallTurn=[[0,0],[1,.24],[1.97,1.57],[2.94,3.14],[3.5,3.96],[3.85,4.71]]
 export const largeTurn=[[3.67,4.09],[4.22,4.71],[4.52,5.02],[4.96,6.14],[5.25,6.46]]
 export const firstWipe=[[3.62,-.22],[3.75,.09],[4,.58],[4.25,.73],[4.49,1.19]]

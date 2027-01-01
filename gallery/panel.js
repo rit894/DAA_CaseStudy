@@ -10,35 +10,15 @@ const BEVEL_THICKNESS = 0.016;
 // Preset chromatic moods inspired by the dark crystalline reference direction:
 // charcoal core, cyan reflections, violet depth, restrained rose accents.
 const PANEL_PRESETS = {
-  'the puzzle': {
-    id: 'puzzle',
-    eyebrow: '01  ·  OVERVIEW',
-    accentA: '#54f0e4', // cyan
-    accentB: '#8978ff', // violet
-    accentC: '#d692bc', // restrained rose
-    tint: '#071318',
-    rimBias: 0.0,
-    phase: 0.0,
+  'beam duel': {
+    id: 'opening', eyebrow: '01  /  DAA CASE STUDY',
+    accentA: '#54f0e4', accentB: '#ffbd72', accentC: '#d692bc',
+    tint: '#071318', rimBias: 0, phase: 0, variant: 2,
   },
-  'placement rules': {
-    id: 'rules',
-    eyebrow: '02  ·  CONSTRAINTS',
-    accentA: '#9a84ff', // violet lead
-    accentB: '#4be8de', // cyan secondary
-    accentC: '#dc94bd', // restrained rose
-    tint: '#0c101b',
-    rimBias: 0.35,
-    phase: 1.9,
-  },
-  walkthrough: {
-    id: 'walkthrough',
-    eyebrow: '03  ·  INTERACTIVE LAB',
-    accentA: '#d993be', // restrained rose lead
-    accentB: '#50ebe0', // cyan secondary
-    accentC: '#8b79ff', // violet
-    tint: '#120e1a',
-    rimBias: 0.68,
-    phase: 3.7,
+  'group 10': {
+    id: 'team', eyebrow: '02  /  BEAM DUEL',
+    accentA: '#ffbd72', accentB: '#54f0e4', accentC: '#dc94bd',
+    tint: '#0c101b', rimBias: .35, phase: 1.9, variant: 1,
   },
 };
 
@@ -208,365 +188,6 @@ function drawSubtleBlueprintGrid(ctx, w, h, colorHex) {
   ctx.restore();
 }
 
-function drawPuzzleGraphic(ctx, w, h, preset) {
-  drawSubtleBlueprintGrid(ctx, w, h, preset.accentA);
-
-  // Soft atmospheric orb behind the right-hand isometric grid
-  const orb = ctx.createRadialGradient(w * 0.74, h * 0.48, 12, w * 0.74, h * 0.48, 250);
-  orb.addColorStop(0, hexToRgba(preset.accentA, 0.22));
-  orb.addColorStop(0.55, hexToRgba(preset.accentB, 0.1));
-  orb.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = orb;
-  ctx.fillRect(0, 0, w, h);
-
-  // Tilted crystalline 4×4 campsite field on the right half
-  ctx.save();
-  ctx.translate(w * 0.74, h * 0.51);
-
-  // Outer orbital halo arcs
-  ctx.strokeStyle = hexToRgba(preset.accentA, 0.22);
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 210, 128, -0.14, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = hexToRgba(preset.accentB, 0.22);
-  ctx.setLineDash([7, 9]);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 236, 146, 0.11, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Isometric basis vectors
-  const ix = 42;
-  const iy = 23;
-  const jx = -42;
-  const jy = 23;
-  const toIso = (u, v) => ({ x: (u - 2) * ix + (v - 2) * jx, y: (u - 2) * iy + (v - 2) * jy });
-
-  // Draw tiles
-  const trees = [
-    [0, 1],
-    [1, 3],
-    [2, 1],
-    [3, 2],
-  ];
-  const tents = [
-    [0, 0],
-    [1, 2],
-    [3, 1],
-    [3, 3],
-  ];
-
-  for (let r = 0; r < 4; r += 1) {
-    for (let c = 0; c < 4; c += 1) {
-      const p0 = toIso(c, r);
-      const p1 = toIso(c + 1, r);
-      const p2 = toIso(c + 1, r + 1);
-      const p3 = toIso(c, r + 1);
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.lineTo(p3.x, p3.y);
-      ctx.closePath();
-
-      const hasTent = tents.some(([tr, tc]) => tr === r && tc === c);
-      const hasTree = trees.some(([tr, tc]) => tr === r && tc === c);
-      ctx.fillStyle = hasTent
-        ? hexToRgba(preset.accentC, 0.22)
-        : hasTree
-          ? hexToRgba(preset.accentA, 0.16)
-          : 'rgba(130, 210, 220, 0.04)';
-      ctx.fill();
-      ctx.strokeStyle = hexToRgba(preset.accentA, hasTent || hasTree ? 0.62 : 0.28);
-      ctx.lineWidth = hasTent || hasTree ? 1.5 : 1;
-      ctx.stroke();
-    }
-  }
-
-  // Pairing tether lines across the isometric board
-  const pairs = [
-    [[0, 1], [0, 0]],
-    [[1, 3], [1, 2]],
-    [[2, 1], [3, 1]],
-    [[3, 2], [3, 3]],
-  ];
-  ctx.strokeStyle = hexToRgba('#e8fcff', 0.52);
-  ctx.lineWidth = 1.6;
-  ctx.setLineDash([4, 4]);
-  for (const [[tr, tc], [ar, ac]] of pairs) {
-    const a = toIso(tc + 0.5, tr + 0.5);
-    const b = toIso(ac + 0.5, ar + 0.5);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y - 6);
-    ctx.lineTo(b.x, b.y - 6);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
-  // Minimalist faceted pine beacons
-  for (const [r, c] of trees) {
-    const p = toIso(c + 0.5, r + 0.5);
-    ctx.fillStyle = hexToRgba(preset.accentA, 0.85);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - 30);
-    ctx.lineTo(p.x + 11, p.y - 6);
-    ctx.lineTo(p.x - 11, p.y - 6);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(235, 255, 252, 0.42)';
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - 30);
-    ctx.lineTo(p.x, p.y - 6);
-    ctx.lineTo(p.x - 11, p.y - 6);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Minimalist glowing A-frame tent prisms
-  for (const [r, c] of tents) {
-    const p = toIso(c + 0.5, r + 0.5);
-    ctx.save();
-    ctx.shadowColor = hexToRgba(preset.accentC, 0.7);
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = hexToRgba('#f7d8eb', 0.9);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - 24);
-    ctx.lineTo(p.x + 12, p.y - 3);
-    ctx.lineTo(p.x - 12, p.y - 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    ctx.fillStyle = '#120d1a';
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - 13);
-    ctx.lineTo(p.x + 4.5, p.y - 3);
-    ctx.lineTo(p.x - 4.5, p.y - 3);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Row/Column edge tick marks
-  ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = hexToRgba('#d8f4f6', 0.72);
-  ctx.textAlign = 'center';
-  const rowCounts = [1, 1, 0, 2];
-  const colCounts = [1, 1, 1, 1];
-  for (let i = 0; i < 4; i += 1) {
-    const rp = toIso(-0.42, i + 0.5);
-    ctx.fillText(String(rowCounts[i]), rp.x, rp.y + 4);
-    const cp = toIso(i + 0.5, -0.45);
-    ctx.fillText(String(colCounts[i]), cp.x, cp.y + 4);
-  }
-
-  ctx.restore();
-}
-
-function drawRulesGraphic(ctx, w, h, preset) {
-  drawSubtleBlueprintGrid(ctx, w, h, preset.accentA);
-
-  const cx = w * 0.74;
-  const cy = h * 0.5;
-
-  // Ambient violet-cyan radial glow
-  const orb = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
-  orb.addColorStop(0, hexToRgba(preset.accentA, 0.24));
-  orb.addColorStop(0.5, hexToRgba(preset.accentB, 0.12));
-  orb.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = orb;
-  ctx.fillRect(0, 0, w, h);
-
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // 3×3 exclusion field showing orthogonal allowed vs diagonal blocked
-  const cell = 78;
-  for (let r = -1; r <= 1; r += 1) {
-    for (let c = -1; c <= 1; c += 1) {
-      const x = c * cell - cell / 2;
-      const y = r * cell - cell / 2;
-      const isCenter = r === 0 && c === 0;
-      const isDiag = Math.abs(r) === 1 && Math.abs(c) === 1;
-      const isOrtho = Math.abs(r) + Math.abs(c) === 1;
-
-      ctx.beginPath();
-      ctx.roundRect(x + 5, y + 5, cell - 10, cell - 10, 12);
-      if (isCenter) {
-        ctx.fillStyle = hexToRgba(preset.accentB, 0.22);
-        ctx.strokeStyle = hexToRgba(preset.accentB, 0.85);
-        ctx.lineWidth = 2;
-      } else if (isDiag) {
-        ctx.fillStyle = hexToRgba(preset.accentC, 0.12);
-        ctx.strokeStyle = hexToRgba(preset.accentC, 0.58);
-        ctx.setLineDash([5, 4]);
-        ctx.lineWidth = 1.6;
-      } else if (isOrtho) {
-        ctx.fillStyle = hexToRgba(preset.accentA, 0.16);
-        ctx.strokeStyle = hexToRgba(preset.accentA, 0.62);
-        ctx.lineWidth = 1.6;
-      }
-      ctx.fill();
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Diagonal forbidden corner X markers
-      if (isDiag) {
-        const mx = c * cell;
-        const my = r * cell;
-        ctx.strokeStyle = hexToRgba(preset.accentC, 0.88);
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(mx - 10, my - 10);
-        ctx.lineTo(mx + 10, my + 10);
-        ctx.moveTo(mx + 10, my - 10);
-        ctx.lineTo(mx - 10, my + 10);
-        ctx.stroke();
-      }
-
-      // Orthogonal valid tent beacon ring
-      if (isOrtho && !(r === -1 && c === 0)) {
-        const mx = c * cell;
-        const my = r * cell;
-        ctx.fillStyle = hexToRgba(preset.accentA, 0.82);
-        ctx.beginPath();
-        ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-
-  // Emphasized valid pairing link: center tree to north tent node
-  ctx.strokeStyle = '#e7fffc';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.moveTo(0, -18);
-  ctx.lineTo(0, -cell + 18);
-  ctx.stroke();
-
-  // North tent icon
-  ctx.fillStyle = '#e9fcff';
-  ctx.beginPath();
-  ctx.moveTo(0, -cell - 18);
-  ctx.lineTo(14, -cell + 12);
-  ctx.lineTo(-14, -cell + 12);
-  ctx.closePath();
-  ctx.fill();
-
-  // Center tree icon
-  ctx.fillStyle = hexToRgba(preset.accentB, 0.94);
-  ctx.beginPath();
-  ctx.moveTo(0, -21);
-  ctx.lineTo(14, 7);
-  ctx.lineTo(-14, 7);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = hexToRgba('#ffffff', 0.45);
-  ctx.fillRect(-2.5, 7, 5, 11);
-
-  // Outer compass circle
-  ctx.strokeStyle = hexToRgba(preset.accentA, 0.3);
-  ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  ctx.arc(0, 0, 152, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Row / column caliper ticks along top and right
-  ctx.strokeStyle = hexToRgba(preset.accentB, 0.55);
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(-114, -172);
-  ctx.lineTo(114, -172);
-  ctx.moveTo(172, -114);
-  ctx.lineTo(172, 114);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawWalkthroughGraphic(ctx, w, h, preset) {
-  drawSubtleBlueprintGrid(ctx, w, h, preset.accentB);
-
-  const cx = w * 0.74;
-  const cy = h * 0.5;
-
-  const orb = ctx.createRadialGradient(cx, cy, 14, cx, cy, 245);
-  orb.addColorStop(0, hexToRgba(preset.accentA, 0.24));
-  orb.addColorStop(0.55, hexToRgba(preset.accentC, 0.12));
-  orb.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = orb;
-  ctx.fillRect(0, 0, w, h);
-
-  ctx.save();
-  // Branching state-flow crystalline path tucked cleanly in the right half
-  const nodes = [
-    { x: w * 0.64, y: h * 0.22, label: '01', color: preset.accentB, type: 'solid' },
-    { x: w * 0.76, y: h * 0.31, label: '02', color: preset.accentB, type: 'ring' },
-    { x: w * 0.68, y: h * 0.50, label: '03', color: preset.accentC, type: 'solid' },
-    { x: w * 0.87, y: h * 0.45, label: '×', color: preset.accentA, type: 'reject' },
-    { x: w * 0.74, y: h * 0.68, label: '↶', color: '#e9fcff', type: 'undo' },
-    { x: w * 0.86, y: h * 0.79, label: '✓', color: preset.accentB, type: 'done' },
-  ];
-
-  const drawLink = (a, b, color, dashed = false) => {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.2;
-    if (dashed) ctx.setLineDash([6, 5]);
-    ctx.beginPath();
-    const mx = (a.x + b.x) / 2;
-    ctx.moveTo(a.x, a.y);
-    ctx.bezierCurveTo(mx, a.y, mx, b.y, b.x, b.y);
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  drawLink(nodes[0], nodes[1], hexToRgba(preset.accentB, 0.62));
-  drawLink(nodes[1], nodes[2], hexToRgba(preset.accentC, 0.72));
-  drawLink(nodes[2], nodes[3], hexToRgba(preset.accentA, 0.78), true);
-  drawLink(nodes[3], nodes[4], hexToRgba('#e9fcff', 0.55), true);
-  drawLink(nodes[2], nodes[4], hexToRgba(preset.accentB, 0.45));
-  drawLink(nodes[4], nodes[5], hexToRgba(preset.accentB, 0.92));
-
-  // Decorative background spine arc
-  ctx.strokeStyle = hexToRgba(preset.accentC, 0.24);
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(w * 0.73, h * 0.51, 178, -0.8, 2.35);
-  ctx.stroke();
-
-  // Draw step nodes
-  ctx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  for (const n of nodes) {
-    const r = n.type === 'done' ? 28 : 22;
-    ctx.save();
-    if (n.type === 'done' || n.type === 'reject') {
-      ctx.shadowColor = hexToRgba(n.color, 0.65);
-      ctx.shadowBlur = 18;
-    }
-    ctx.beginPath();
-    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = n.type === 'reject' ? 'rgba(42, 18, 30, 0.85)' : 'rgba(9, 20, 28, 0.88)';
-    ctx.fill();
-    ctx.lineWidth = n.type === 'done' ? 2.6 : 2;
-    ctx.strokeStyle = hexToRgba(n.color, n.type === 'ring' ? 0.9 : 0.86);
-    if (n.type === 'ring' || n.type === 'reject') ctx.setLineDash([4, 3]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    ctx.fillStyle = n.color;
-    ctx.fillText(n.label, n.x, n.y + 1);
-  }
-
-  ctx.restore();
-}
-
 function drawGenericGraphic(ctx, w, h, preset) {
   drawSubtleBlueprintGrid(ctx, w, h, preset.accentA);
   ctx.save();
@@ -608,15 +229,7 @@ function buildGraphicTexture(preset) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
 
-  if (preset.id === 'puzzle') {
-    drawPuzzleGraphic(ctx, w, h, preset);
-  } else if (preset.id === 'rules') {
-    drawRulesGraphic(ctx, w, h, preset);
-  } else if (preset.id === 'walkthrough') {
-    drawWalkthroughGraphic(ctx, w, h, preset);
-  } else {
-    drawGenericGraphic(ctx, w, h, preset);
-  }
+  if (!preset.board) drawGenericGraphic(ctx, w, h, preset);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -686,8 +299,11 @@ function buildTypographyTexture(title, subtitle, preset) {
   ctx.globalCompositeOperation = 'source-over';
 
   const left = 96;
-  const maxTextWidth = 610;
+  const maxTextWidth = preset.board ? 490 : 610;
 
+  const team = preset.id === 'team';
+  ctx.save();
+  if (team) ctx.translate(0, -76);
   // Eyebrow badge dot + monospace label
   ctx.fillStyle = preset.accentA;
   ctx.beginPath();
@@ -734,7 +350,18 @@ function buildTypographyTexture(title, subtitle, preset) {
   ctx.fillRect(left, ruleY, 240, 3);
 
   // Subtitle copy
-  if (subtitle) {
+  if (team) {
+    subtitle.split('\n').forEach((row, i) => {
+      const [name, roll] = row.split(/ {2,}/);
+      const baseline = ruleY + 68 + i * 58;
+      ctx.font = '600 34px system-ui, sans-serif';
+      ctx.fillStyle = '#f2fbff';
+      ctx.fillText(name, left, baseline);
+      ctx.font = '32px monospace';
+      ctx.fillStyle = preset.accentA;
+      ctx.fillText(roll, left + 248, baseline);
+    });
+  } else if (subtitle) {
     ctx.font = '400 36px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
     ctx.fillStyle = 'rgba(218, 238, 242, 0.94)';
     const subLines = wrapLines(ctx, subtitle, maxTextWidth, 3);
@@ -749,10 +376,11 @@ function buildTypographyTexture(title, subtitle, preset) {
     ctx.restore();
   }
 
+  ctx.restore();
   // Subtle bottom hairline metadata tick
   ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = 'rgba(184, 214, 220, 0.62)';
-  ctx.fillText('TENTS & TREES  ·  DAA CASE STUDY', left, h - 72);
+  ctx.fillText('BEAM DUEL  ·  DAA CASE STUDY', left, h - 72);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -944,14 +572,15 @@ const ART_FRAGMENT = /* glsl */ `
 
 // ---------- Public Factory Contract ----------
 
-export function createPanel({ title = '', subtitle = '', variant = 0 } = {}) {
+export function createPanel({ title = '', subtitle = '', variant = 0, eyebrow, board = false } = {}) {
   const preset = { ...resolvePreset(title) };
   if (variant > 0) {
     preset.variant = variant;
-    preset.eyebrow = '0' + (variant + 3) + '  /  SAMPLE';
     preset.accentA = ['#c1afff','#ffb877','#68f9ff','#ff9dcd'][variant-1];
     preset.accentB = ['#65fbff','#ff7d96','#93a3ff','#ffde95'][variant-1];
   }
+  preset.board = board;
+  if (eyebrow) preset.eyebrow = eyebrow;
   const group = new THREE.Group();
   group.name = `gallery-panel-${preset.id}`;
 

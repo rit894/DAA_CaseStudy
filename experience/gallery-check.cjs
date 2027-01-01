@@ -1,43 +1,32 @@
-const assert=require('node:assert/strict')
-const {chromium}=require('playwright-core'),fs=require('node:fs')
-;(async()=>{
-const path=chromium.executablePath()
-const browser=await chromium.launch({executablePath:fs.existsSync(path)?path:path.replace('1260','1255'),args:['--enable-unsafe-swiftshader']})
-try{
-for(const width of [1000,390]){
-const page=await browser.newPage({viewport:{width,height:700},reducedMotion:'reduce'})
-const errors=[]
-page.on('pageerror',e=>errors.push(String(e)))
-page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-await page.goto('http://127.0.0.1:8094/experience/')
-await page.waitForSelector('#still',{state:'hidden',timeout:7000})
-for(const title of ['Tents & Trees','The puzzle','Placement rules','Walkthrough','Search paths','Backtracking','Pruning','Final pattern']){
-  await page.click('#view')
-  await page.waitForTimeout(400)
-  assert.equal(await page.locator('#heading').textContent(),title)
+﻿const assert=require('node:assert/strict')
+module.exports=async function gallery(page,go){
+ const titles=['BEAM DUEL','Group 10','The board','Beam rules','Review 1','Review 2','Review 3']
+ const times=[5.65,8,9.8,13.5,23.7,25.5,27.4]
+ for(const [i,t] of times.entries()){
+   await go(t)
+   assert.equal(await page.textContent('#heading'),titles[i])
+   if(i===3){
+     const outcomes=['Hit','R2','Reflection','Reflection','B2']
+     for(let k=0;k<5;k++){
+       if(k)await page.click('#nextShot')
+       await page.waitForFunction(k=>document.querySelector('#result').textContent.startsWith((k+1)+' /'),k)
+       assert.ok((await page.textContent('#result')).endsWith('→ '+outcomes[k]))
+     }
+     await page.click('#prevShot')
+     await page.waitForFunction(()=>document.querySelector('#result').textContent.startsWith('4 /'))
+   }
+   await page.click('#openCard')
+   await page.waitForSelector('dialog[open]')
+   assert.equal(await page.textContent('#detailTitle'),titles[i])
+   if(i>4)assert.match(await page.textContent('#detailSummary'),/Planned/)
+   const note=await page.textContent('#detailNote')
+   assert.match(note,[/Group 10/,/BEAM DUEL/,/next turn/,/directly ahead first/,/Branch and Bound/,/memory/,/whole board/][i])
+   await page.keyboard.press('Escape')
+   await page.waitForSelector('#openCard:focus')
+ }
+ await page.click('#solo')
+ await page.waitForSelector('#cardNav',{state:'hidden'})
+ await page.click('#solo')
+ await page.waitForSelector('#cardNav')
 }
-await page.click('#solo')
-assert.equal(await page.innerText('#description'),'')
-await page.click('#solo')
-await page.click('#view')
-await page.click('#playGame')
- await page.waitForSelector('#console:not([inert])')
-await page.click('#view')
-await page.waitForFunction(()=>document.querySelector('#view').textContent==='Return to start')
-await page.click('#view')
-await page.waitForFunction(()=>scrollY===0)
-if(width===1000){
-  await page.click('#motion')
-  await page.click('#view')
-  const start=Date.now()
-  await page.waitForFunction(()=>document.querySelector('#invite').style.opacity==='1'&&document.querySelector('#view').textContent!=='Stop transition',null,{timeout:35000})
-  console.log('Playback time in ms',Date.now()-start)
-  await page.click('#playGame')
-  await page.waitForSelector('#console:not([inert])')
-}
-assert.deepEqual(errors,[])
-console.log(width,'gallery passed')
-await page.close()
-}
-}finally{await browser.close()}
-})()
+if(require.main===module)require('../smoke.cjs').run([module.exports])

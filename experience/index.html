@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Tents & Trees &middot; Interactive case study</title>
+<title>BEAM DUEL &middot; Group 10</title>
 <style>
 *{box-sizing:border-box}
 html{background:#03070b;color:#e9fcff}
@@ -23,8 +23,12 @@ small{color:#a8ccc9;font-size:10px}
 #help{position:absolute;top:9%;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
 #track{width:100%;height:1px;background:#ffffff32;margin-top:13px}
 #fill{background:#adfff1;box-shadow:0 0 8px #61ffde;height:100%;transform-origin:left}
-#still{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);border:5px double #96e7e3;border-radius:50%;width:min(42vh,65vw);aspect-ratio:1;display:grid;place-items:center;font:italic min(10vh,15vw) Georgia}
-#still[hidden]{display:none}
+main:has(#still:not([hidden])) > :not(#still){visibility:hidden}
+#still{z-index:5;position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);border:5px double #96e7e3;border-radius:50%;width:min(42vh,65vw);aspect-ratio:1;display:grid;place-items:center;font:italic min(10vh,15vw) Georgia}
+#boot{position:absolute;top:110%;width:min(90vw,430px);text-align:center;font:14px/1.5 system-ui;letter-spacing:normal;text-transform:none}
+#boot button{margin:10px auto}
+#skip{display:block;margin:0 0 8px auto;color:#a7e9df}
+.recovering #skip,#skip[hidden],#still[hidden]{display:none}
 #question{position:absolute;inset:39% 0 0;display:grid;place-content:center;text-align:center;pointer-events:none;opacity:0}
 #question p{font:normal min(8vw,6.6vh,100px)/1 Georgia;letter-spacing:-.05em;text-transform:none;margin:.4em 0;text-shadow:0 2px 24px #03070b}
 #question small{letter-spacing:.32em}
@@ -35,7 +39,6 @@ small{color:#a8ccc9;font-size:10px}
 body.gallery .brand{opacity:.75}
 @media(min-width:850px){body.gallery h1{font-size:clamp(24px,2.8vw,44px)}}
 main{background:radial-gradient(ellipse at -5% 108%,#352454 0%,#171329 27%,transparent 61%),radial-gradient(ellipse at 105% 8%,#183637 0%,#0b151a 27%,transparent 57%),#07090e}
-main::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.085;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' width='200' height='200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.7' filter='url(%23n)'/%3E%3C/svg%3E")}
 header,footer{left:3%;right:3%}
 header{top:4%}
 footer{bottom:5%}
@@ -63,9 +66,9 @@ main::after{z-index:1}
 body{height:2272vh;height:2272svh}
 .recovering>:not(#recovery):not(footer),.recovering footer>div:first-child,.recovering #track{display:none!important}
 .recovering footer{justify-content:flex-end}
-#recovery{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;padding:7vw;text-transform:none;letter-spacing:normal}
+#recovery{overflow:auto;position:absolute;inset:0 0 80px;display:grid;align-content:safe center;justify-items:center;text-align:center;padding:7vw;text-transform:none;letter-spacing:normal}
 #recovery h2{font:normal clamp(32px,6vw,78px) Georgia;margin:0}
-#recovery p{max-width:34em;font:18px/1.6 system-ui;color:#bde9ea}
+#recovery p{white-space:pre-line;max-width:34em;font:clamp(13px,2vh,18px)/1.6 system-ui;color:#bde9ea}
 
 #cardNav{display:flex;gap:6px;align-items:center;margin-top:9px}
 #cardNav[hidden]{display:none}
@@ -111,25 +114,62 @@ body.descending footer>div:first-child,body.descending header,body.inviting foot
 body.gallery main::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%,#10272c,transparent 65%),#05070c;opacity:var(--depth,0);pointer-events:none}
 body.gallery header,body.gallery footer>div:first-child{opacity:var(--labels,1)!important}
 body.descending footer{justify-content:flex-end}
+
+#view{transform:translateZ(0)}
+#detailNote{white-space:pre-line}
+#detailArt{overflow:hidden}
+#detailArt canvas{position:static;height:100%;width:auto;transform:translateX(-54%)}
+dialog:has(#detailArt[hidden]) article{width:100%}
+#console{display:grid;place-content:center;justify-items:center;background:transparent;box-shadow:none;text-align:center;pointer-events:none}
+#console[hidden],#shots[hidden]{display:none}
+#console h2{font:normal clamp(28px,6vw,88px)/1.1 Georgia;letter-spacing:-.04em;text-transform:none;margin:14px 0;text-shadow:0 0 35px #44dddd80}
+#shots{position:absolute;z-index:3;left:50%;transform:translateX(-50%);top:76%;display:flex;align-items:center;text-align:center;gap:8px;width:min(520px,91vw);background:#050d17ed;border:1px solid #73dada55;border-radius:18px;padding:8px}
+#shots output{flex:1;font:14px/1.35 system-ui;text-transform:none;letter-spacing:0}
+#shots strong{display:block;color:#93fff2}
+#shots button{padding:10px;min-width:38px}
+#shots button:disabled{opacity:.4}
+body:has(#shots:not([hidden])) #description{display:none}
+@media(max-width:650px){
+ #shots{top:66%}
+ #shots output{font-size:12px}
+ #view{max-width:110px}
+ body.gallery footer{padding:0 3% 3svh}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #shots{top:15%;left:2%;transform:none;width:20%;flex-wrap:wrap;justify-content:center}
+ #shots output{order:-1;flex-basis:100%;font-size:11px}
+ #shots button{padding:5px}
+}
+@media(max-height:550px) and (orientation:portrait){
+ #shots{top:auto;bottom:18%;padding:3px;width:98vw;gap:3px}
+ #shots button{min-width:32px;padding:7px}
+ #shots output{font-size:11px;line-height:1.2}
+ body.gallery footer{padding-bottom:1svh}
+ #description:not(:empty){top:61%;font-size:12px}
+}
+#recovery p.roster,#detailSummary.roster,#description.roster{white-space:pre;font:clamp(12px,3.8vw,18px)/1.7 monospace}
+#description.roster:not(:empty){font-size:clamp(12px,3.7vw,16px);line-height:1.45;margin:0}
+@media(max-height:600px){#description.roster:not(:empty){clip-path:inset(50%)}}
 </style>
 <main>
-<div id="still">T&amp;T</div>
+<div id="still">BD<div id="boot"><div role="status" id="status">Loading the 3D presentation…</div><button hidden id="retry">Reload preview</button></div></div>
 <div id="horizon"><svg viewBox="0 0 800 360" aria-hidden="true"><defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#121926"/><stop offset=".48" stop-color="#81909b"/><stop offset=".52" stop-color="#727956"/><stop offset="1" stop-color="#101421"/></linearGradient>
 <filter id="rough"><feTurbulence baseFrequency=".026" numOctaves="4" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="22"/></filter>
 <path id="range" d="M0 160 100 78 170 135 234 116 300 162 360 137 399 98 434 116 475 69 530 118 594 142 643 102 706 77 800 123V180H0Z"/>
-</defs><rect width="800" height="360" fill="url(#sky)"/><g filter="url(#rough)" fill="#1a2431"><use href="#range"/><use href="#range" transform="translate(0 288) scale(1 -.6)" opacity=".6"/></g></svg></div><div id="intro"><div id="question" aria-hidden="true"><p>One tent<br>per tree.<br>Where?</p><aside>Pair each tree with a tent.<br><br>Respect the row and column totals. Keep every tent apart, even diagonally.</aside></div></div>
+</defs><rect width="800" height="360" fill="url(#sky)"/><g filter="url(#rough)" fill="#1a2431"><use href="#range"/><use href="#range" transform="translate(0 288) scale(1 -.6)" opacity=".6"/></g></svg></div><div id="intro"><div id="question" aria-hidden="true"><p>Every Beam<br>Leaves<br>a Clue.</p><aside>BEAM DUEL<br><br>Group 10</aside></div></div>
 <header><div class="brand"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M1 29 17 3 33 29H1ZM8 29 24 3 39 29H8Z"/></svg>DAA &nbsp; / &nbsp; Case study</div><div><button id="solo" hidden aria-pressed="false">Sculpture only</button> <button id="motion">Pause motion</button></div></header>
 <small id="help">Drag to rotate &nbsp; &middot; &nbsp; Scroll to explore</small>
-<section id="invite" hidden><h2>Shall we play <em>Tents &amp; Trees?</em></h2><button id="playGame">Play now &rarr;</button></section>
-<iframe id="console" hidden inert title="Tents and Trees interactive puzzle" src="../lab/index.html"></iframe>
-<footer><div><small id="chapter">01 / Prologue</small><h1 id="heading">Tents <em>&amp;</em> Trees</h1>
+<section id="shots" hidden aria-label="Beam examples"><button id="prevShot" aria-label="Previous beam">←</button><output aria-live="polite"><strong id="result"></strong><span id="example"></span></output><button id="nextShot" aria-label="Next beam">→</button></section>
+<section id="invite" hidden><h2>Every Beam Leaves a Clue.</h2><button id="playGame">Continue &rarr;</button></section>
+<section id="console" hidden inert><small>BEAM DUEL &nbsp; / &nbsp; Group 10</small><h2>Game coming soon</h2></section>
+<footer><div><small id="chapter">Every Beam Leaves a Clue.</small><h1 id="heading">BEAM <em>DUEL</em></h1>
 <nav id="cardNav" aria-label="Gallery cards" hidden>
 <button id="previousCard" aria-label="Previous card">&larr;</button>
 <button id="openCard" aria-haspopup="dialog">Open card</button>
 <button id="nextCard" aria-label="Next card">&rarr;</button>
 </nav></div>
-<button id="backLab">Back to gallery</button><div><button id="view">Play transition</button><div id="track"><div id="fill"></div></div></div></footer><p id="description" aria-live="polite"></p>
+<button id="backLab">Back to gallery</button><div><button id="skip" hidden>View cards →</button><button id="view">Play transition</button><div id="track"><div id="fill"></div></div></div></footer><p id="description" aria-live="polite"></p>
 </main>
 <dialog id="detail" aria-labelledby="detailTitle" aria-describedby="detailSummary">
 <button id="closeDetail" autofocus>Close &times;</button>
@@ -137,5 +177,49 @@ body.descending footer{justify-content:flex-end}
 <article><h2 id="detailTitle"></h2><p id="detailSummary"></p><p id="detailNote"></p></article>
 </dialog>
 <script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
-<script type="module" src="opening.js"></script>
+<script>
+async function launch(){
+  const status=document.getElementById('status')
+  const retry=document.getElementById('retry')
+  if(location.protocol==='file:'){
+    // ES modules need an HTTP origin. Use the same loopback server as npm start.
+    location.replace('http://127.0.0.1:8094/experience/'+location.search+location.hash)
+    return
+  }
+  retry.onclick=()=>location.reload()
+  const timer=setTimeout(()=>{
+    status.textContent='The 3D preview is taking longer than usual.'
+    retry.hidden=false
+  },8000)
+  const url=new URL(location.href)
+  try{
+    const {start}=await import('./opening.js')
+    await start()
+  }catch(error){
+    // A failed module is cached for the lifetime of the document. Retry once
+    // in a fresh document before switching to the independent text reader.
+    if(!url.searchParams.has('retry') && error instanceof TypeError){
+      url.searchParams.set('retry','1')
+      location.replace(url)
+      return
+    }
+    console.warn('3D preview unavailable',error)
+    try{
+      const reader=await import('./navigation.js')
+      reader.jumpToAnchor()
+      reader.fallback()
+    }catch{
+      status.textContent='Could not load the presentation files. Check that the local server is running.'
+      retry.hidden=false
+      return
+    }
+  }finally{
+    clearTimeout(timer)
+  }
+  url.searchParams.delete('retry')
+  history.replaceState(null,'',url)
+  document.getElementById('still').hidden=true
+}
+launch()
+</script>
 </html>

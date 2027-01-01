@@ -2,9 +2,12 @@ import {crossing,pendantPose} from './crossing.js'
 import {descent,drop,depth} from './descent.js'
 import {chamber} from './chamber.js'
 import {controls} from './controls.js'
-import {buildGallery,chapters} from './sculpture.js'
+import {buildGallery} from './sculpture.js'
+import {chapters} from './content.js'
+import {cuts,duration,hold,rulesAt,shotLength,sceneTime,fallback,jumpToAnchor} from './navigation.js'
+import {examples} from './beams.mjs'
 import {makeRails} from './rails.js'
-import {sample,compositor,duration,cuts,galleryTrack,smallTurn,largeTurn,firstWipe,secondWipe} from './timeline.js'
+import {sample,compositor,galleryTrack,smallTurn,largeTurn,firstWipe,secondWipe} from './timeline.js'
 import {createPassage} from './passage.js'
 import * as T from 'three'
 import {FontLoader} from 'three/addons/loaders/FontLoader.js'
@@ -12,44 +15,7 @@ import {TextGeometry} from 'three/addons/geometries/TextGeometry.js'
 
 const $=id=>document.getElementById(id)
 const main=document.querySelector('main')
-// Keep the native scroll track and HTML chapters usable without WebGL.
-function fallback(){
-  const screen=new AbortController()
-  const options={signal:screen.signal}
-  const slides=[['Tents & Trees','Scroll to explore the case study.'],
-    ['One tent per tree. Where?','Respect the row and column totals. Keep every tent apart, even diagonally.'],
-    ...chapters]
-  const pane=document.createElement('section')
-  pane.id='recovery'
-  pane.setAttribute('aria-live','polite')
-  const title=document.createElement('h2'),summary=document.createElement('p')
-  pane.append(title,summary)
-  main.append(pane)
-  main.classList.add('recovering')
-  const range=()=>Math.max(1,document.documentElement.scrollHeight-innerHeight)
-  const index=()=>Math.min(slides.length-1,cuts.filter(t=>t<=scrollY/range()*duration+.02).length-1)
-  let last=-1
-  function update(){
-    const i=index()
-    if(i===last)return
-    last=i
-    title.textContent=slides[i][0]
-    summary.textContent=slides[i][1]
-    $('view').textContent=i===slides.length-1?'Return to start':'Next scene'
-  }
-  const previous=$('view').onclick
-  $('view').onclick=()=>scrollTo(0,range()*cuts[(index()+1)%slides.length]/duration)
-  addEventListener('scroll',update,options)
-  addEventListener('resize',update,options)
-  update()
-  return ()=>{
-    screen.abort()
-    $('view').onclick=previous
-    main.classList.remove('recovering')
-    pane.remove()
-  }
-}
-async function start(){
+export async function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,stencil:true})
  const canvas=renderer.domElement
  main.prepend(canvas)
@@ -103,7 +69,7 @@ async function start(){
    }
  }
  const font=await new FontLoader().loadAsync('../node_modules/three/examples/fonts/optimer_bold.typeface.json')
- const letters=new TextGeometry('T&T',{font,size:.42,depth:.105,curveSegments:16,bevelEnabled:true,bevelSize:.012,bevelThickness:.016,bevelSegments:5})
+ const letters=new TextGeometry('BD',{font,size:.42,depth:.105,curveSegments:16,bevelEnabled:true,bevelSize:.012,bevelThickness:.016,bevelSegments:5})
  letters.center();letters.computeBoundingBox()
  letters.scale(1.32/letters.boundingBox.max.x/2,1,1)
  const monogram=add(letters,[pearl,metal])
@@ -119,13 +85,13 @@ async function start(){
  scene.add(dust)
  const passage=createPassage(scene,time)
  const galleryScene=new T.Scene()
- const {panels,render:gallery,socket}=buildGallery(galleryScene)
+ const {panels,render:gallery,socket,boards}=buildGallery(galleryScene,font)
  let hovered=-1
  const descend=descent(renderer,socket)
  const pool=crossing(renderer)
  const room=chamber(renderer,$("console"))
  const compose=compositor(renderer,[scene,galleryScene])
- // Prepare all three cards while the opening is onscreen. Otherwise the first
+ // Prepare all seven cards while the opening is onscreen. Otherwise the first
  // scroll into each panel pays for a texture upload and shader compilation.
  const textures=new Set()
  for(const world of [scene,galleryScene])world.traverse(object=>{
@@ -167,13 +133,16 @@ async function start(){
  addEventListener('pageshow',refreshRange)
  new ResizeObserver(refreshRange).observe(document.body)
  const progress=()=>T.MathUtils.clamp(scrollY/range*duration,0,duration)
- const next=t=>cuts.find(n=>n>t+.015)??0
+ const stops=[...cuts,...examples.map((_,i)=>rulesAt+(i+.8)*shotLength)].sort((a,b)=>a-b)
+ const next=t=>stops.find(n=>n>t+.015)??0
  const opening=$('heading').innerHTML
- if(location.hash==='#descent')scrollTo(0,range*17.4/duration)
- let playback=null,travel=progress(),follow=travel
+ jumpToAnchor()
+ addEventListener('hashchange',()=>{playback=null;jumpToAnchor()})
+ let playback=null,clock=progress(),follow=clock,travel=sceneTime(clock)
  const setText=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
  const step=T.MathUtils.smoothstep
- function label(t){
+ function label(raw){
+   const t=sceneTime(raw)
    const active=t>=5.48&&t<17.75
    const inside=t>=24.45&&t<28.35
    const invite=step(t,22.45,23.32)*(1-step(t,23.6,24.35))
@@ -185,28 +154,54 @@ async function start(){
    document.body.classList.toggle('lab',inside)
    const chapter=Math.min(chapters.length-1,Math.max(0,Math.round(sample(galleryTrack,t))))
    setText('motion',paused?'Play motion':'Pause motion')
-   setText('view',playback?'Stop transition':t>=duration-.015?'Return to start':inside?'Return to ring':t>=17.35&&active?'Descend':paused?'Next scene':'Play transition')
-   $('fill').style.transform='scaleX('+t/duration+')'
+   setText('view',playback?'Stop transition':raw>=duration-.015?'Return to start':inside?'Return to ring':t>=17.35&&active?'Descend':paused?'Next scene':'Play transition')
+   $('fill').style.transform='scaleX('+raw/duration+')'
+   const phase=T.MathUtils.clamp((raw-rulesAt)/shotLength,0,examples.length-.001)
+   const i=Math.floor(phase),shot=examples[i]
+   const fraction=paused?1:i===0?step(raw,11.25,12.8):step(phase-i,.02,.68)
+   boards[0](1,step(t,9,9.8))
+   const outcome=boards[1](i,fraction)
+   $('shots').hidden=solo||!active||chapter!==3
+   $('prevShot').disabled=i===0
+   $('nextShot').disabled=i===examples.length-1
+   setText('result',(i+1)+' / '+examples.length+' · '+shot.rule+' · T'+shot.port+' → '+outcome)
+   setText('example',shot.note)
    hovered=cards.update(chapter,active&&!solo)
+   $('skip').hidden=t>=3.6||raw>17.75
    $('solo').hidden=!active
    document.body.classList.toggle('gallery',active||t>=17.75&&t<24.45)
    main.style.setProperty('--depth',String(step(t,17.4,19.15)*(1-step(t,23.8,24.45))))
    main.style.setProperty('--labels',String(1-step(t,17.4,17.74)))
-   setText('chapter',active?'0'+(chapter+1)+' / 0'+chapters.length:'01 / Prologue')
+   setText('chapter',active?'0'+(chapter+1)+' / 0'+chapters.length:'Every Beam Leaves a Clue.')
    if(active)setText('heading',chapters[chapter][0])
-   else if($('heading').textContent!=='Tents & Trees')$('heading').innerHTML=opening
+   else if($('heading').textContent!=='BEAM DUEL')$('heading').innerHTML=opening
+   $('description').classList.toggle('roster',chapter===1)
    setText('description',active&&!solo?chapters[chapter][1]:'')
  }
  function stop(){playback=null;label(progress())}
+ $('skip').onclick=()=>{
+   playback=null
+   clock=follow=cuts[2]
+   seek(clock)
+   label(clock)
+   $('openCard').focus({preventScroll:true})
+ }
  $('motion').onclick=()=>{paused=!paused;stop()}
  reduced.onchange=()=>{paused=reduced.matches;stop()}
- const seek=t=>scrollTo(0,range*t/duration)
+ const seek=t=>scrollTo(0,range*Math.min(t,duration)/duration)
  const cards=controls(canvas,camera,panels,seek,stop,()=>paused)
- $('playGame').onclick=()=>{
-   if(paused)seek(26.4)
-   else playback={from:progress(),start:performance.now(),end:26.4}
+ function changeShot(delta){
+   stop()
+   const i=Math.floor(T.MathUtils.clamp((progress()-rulesAt)/shotLength,0,examples.length-.001))
+   seek(rulesAt+(i+delta+.8)*shotLength)
  }
- let returnPoint=17.4
+ $('prevShot').onclick=()=>changeShot(-1)
+ $('nextShot').onclick=()=>changeShot(1)
+ $('playGame').onclick=()=>{
+   if(paused)seek(26.4+hold)
+   else playback={from:progress(),start:performance.now(),end:26.4+hold}
+ }
+ let returnPoint=17.4+hold
  $('backLab').onclick=()=>{
    playback=null
    seek(returnPoint)
@@ -215,14 +210,14 @@ async function start(){
  $('view').onclick=()=>{
    if(playback){stop();return}
    const from=progress()
-   if(from>=17.35&&from<17.75)returnPoint=Math.min(from,17.4)
-   if(from>=24.45&&from<28.35){
+   if(from>=17.35+hold&&from<17.75+hold)returnPoint=Math.min(from,17.4+hold)
+   if(from>=24.45+hold&&from<28.35+hold){
      if(paused)seek(duration)
      else playback={from,start:performance.now(),end:duration}
    }
    else if(paused)seek(next(from))
    else if(from>=duration-.015)seek(0)
-   else playback={from,start:performance.now(),end:from<23.38?23.4:from<26.4?26.4:duration}
+   else playback={from,start:performance.now(),end:from<26.4+hold?26.4+hold:duration}
  }
  for(const event of ['wheel','touchstart','keydown','pointerdown']){
    addEventListener(event,e=>{
@@ -253,21 +248,22 @@ async function start(){
      pitch+=(py*.18-pitch)*ease;yaw+=(px*.22-yaw)*ease
    }
    if(playback){
-     travel=follow=Math.min(playback.end,playback.from+Math.max(0,now-playback.start)*.001)
-     seek(travel)
-     if(travel===playback.end)playback=null
+     clock=follow=Math.min(playback.end,playback.from+Math.max(0,now-playback.start)*.001)
+     seek(clock)
+     if(clock===playback.end)playback=null
    }else{
      const target=progress(),rate=16,decay=Math.exp(-rate*dt)
-     if(paused||Math.abs(target-travel)<.0003)travel=follow=target
+     if(paused||Math.abs(target-clock)<.0003)clock=follow=target
      else{
-       travel=target+((travel-target)+(follow-target)*rate*dt)*decay
+       clock=target+((clock-target)+(follow-target)*rate*dt)*decay
        follow=target+(follow-target)*decay
      }
    }
+   travel=sceneTime(clock)
    const pendant=travel>=20.6&&travel<25.8
    const t=pendant||travel>27.9?0:travel
    time.value=t
-   label(travel)
+   label(clock)
    const reveal=step(travel,27.9,30)
    const home=pendant?0:travel>27.9?step(travel,28.8,29.95):1
    const top=(1-sample(firstWipe,t))*100,bottom=(1-sample(secondWipe,t))*100
@@ -337,11 +333,9 @@ async function start(){
    restoreUI=null
    resize()
    refreshRange()
-   travel=follow=progress()
+   clock=follow=progress()
    last=performance.now()
    renderer.setAnimationLoop(frame)
  })
  renderer.setAnimationLoop(frame)
- $('still').hidden=true
 }
-start().catch(e=>{console.error(e);fallback()})
