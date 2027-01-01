@@ -8,7 +8,8 @@
 | 1A Engine and contracts | Rithwik | Done |
 | 1B Gameplay | Rithwik | Done |
 | 1C 3D board | Rithwik | Done |
-| 2 Algorithm Lab | Rithwik | Not started |
+| 2A–2B Events, playback, tree | Rithwik | Done |
+| 2C–2D Lab interface | Rithwik | In progress |
 | 3–5 Backtracking | Yash | Can start now (solver) |
 | 6–7 Branch and Bound | MNSS | Can start now (solver) |
 | 8–9 Metrics and integration | Rithu | Waiting for solvers |
@@ -24,7 +25,8 @@ npm test
 ```
 
 Use your own Git identity. Open pull requests into `beam-duel-game`. Never into `main`.
-Until Rithwik's work is merged into `beam-duel-game`, branch from `beam-duel/rithwik` as above.
+Phase 1 is in `beam-duel-game`. Phase 2 is still on `beam-duel/rithwik`, so branch from it as above,
+or run `git merge origin/beam-duel/rithwik` in a branch you already have.
 
 ## Shared representations
 
@@ -55,6 +57,31 @@ Until Rithwik's work is merged into `beam-duel-game`, branch from `beam-duel/rit
 - `eventId` and `nodeId` are integers counting from 0; the root's `parentId` is `null`.
 - `stateDelta` must be reversible (record both the old and new value), so playback can step back.
 - Cancel a worker-run search by terminating the worker.
+
+## Making your solver visible
+
+Put your entry point here; the Lab will load it in a Web Worker:
+
+| Owner | File | Export |
+|---|---|---|
+| Yash | `beam-duel/backtracking/solver.js` | `solveBacktracking(clues, {onEvent, onProgress})` |
+| MNSS | `beam-duel/bnb/solver.js` | `findBestShot(candidates, {usedPorts, onEvent, onProgress, budgetMs})` |
+
+Rules the player and tree rely on (`shared/player.js`, `shared/tree-model.js`):
+
+- The first event that names a `nodeId` creates that node. Its `parentId` must already exist.
+- Backtracking: one node per recursive call. Branch and Bound: one node per state, port choice
+  (`SELECT_PORT`, drawn as a square) and outcome (`CREATE_OUTCOME`, drawn as a diamond).
+- Labels come from `decision` (`'BALL'`/`'EMPTY'`), `coordinate`, `port`, `outcome`, `candidateCount`.
+- Colour comes from the event type: `PRUNE_*` red, `VALID_SOLUTION`, `TERMINAL_CLASS` and
+  `OPTIMAL_PORT_FOUND` green, `UPDATE_INCUMBENT` gold, `BACKTRACK` purple.
+- The mini board reads `stateDelta` keys `cell:<0..24>` with values `UNKNOWN`, `BALL`, `EMPTY`.
+  Every change needs the true previous value in `from`.
+- Branch and Bound may attach `boards` (hypothetical arrangements) to an outcome event.
+- Call `onEvent` only if it was passed: it is omitted for searches too large to visualize.
+- In your tests, record with `createRecorder` and assert `traceProblems(events)` returns `[]`
+  (`shared/trace.js`). It checks parents, `from` values and balanced `ENTER_NODE`/`EXIT_NODE`.
+- A trace stops being recorded after 400,000 events and is marked truncated.
 
 ## For Yash (Phase 3)
 
@@ -118,7 +145,7 @@ Inside `beam-duel/`:
 
 ## Pending and limitations
 
-- Event recorder, playback and tree viewport arrive in Phase 2.
+- The Lab screen is still being built.
 - `engine` rejects anything but three distinct cells.
 - The board needs WebGL; there is no 2D fallback yet.
 - A match is lost on page reload.
