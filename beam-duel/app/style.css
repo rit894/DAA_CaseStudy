@@ -9,7 +9,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100vh;height:
 header{position:absolute;z-index:1;top:18px;left:22px;pointer-events:none}
 h1{margin:0;font-size:22px;letter-spacing:.28em;color:var(--amber)}
 header p{margin:2px 0 0;color:var(--cyan);font-size:13px}
-#labLink{display:inline-block;margin-top:4px;pointer-events:auto;color:var(--text);font-size:13px}
+#labLink{display:block;margin-top:14px;text-align:center;color:var(--cyan)}
 #views{position:absolute;z-index:1;bottom:14px;left:14px;display:flex;gap:6px}
 #panel{background:var(--bg2);border-left:1px solid var(--tile);padding:18px;overflow-y:auto}
 h2{font-size:20px;margin:12px 0 4px}
