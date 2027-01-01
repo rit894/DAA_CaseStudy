@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildTree, statusAt, incumbentAt, pathTo, initialExpansion, layoutTree } from '../shared/tree-model.js'
+import { buildTree, dataAt, statusAt, incumbentAt, pathTo, initialExpansion, layoutTree } from '../shared/tree-model.js'
 import { syntheticBacktracking } from './fixtures/events.js'
 
 const events = syntheticBacktracking(2)
@@ -23,6 +23,17 @@ test('later events do not rename a node', () => {
     { ...base, eventType: 'PLACE_BALL', coordinate: 4 }
   ])
   assert.deepEqual(t.nodes.get(0).data, { coordinate: 3 })
+})
+
+test('a node’s counts appear only once playback reaches them', () => {
+  const base = { algorithm: 'backtracking', nodeId: 0, parentId: null }
+  const trace = [
+    { ...base, eventType: 'ENTER_NODE', coordinate: 3 },
+    { ...base, eventType: 'SEARCH_COMPLETE', candidateCount: 45 }
+  ]
+  const node = buildTree(trace).nodes.get(0)
+  assert.deepEqual(dataAt(node, trace, 1), { coordinate: 3 })
+  assert.deepEqual(dataAt(node, trace, 2), { coordinate: 3, candidateCount: 45 })
 })
 
 test('status follows playback: unexplored, open, then a verdict that sticks', () => {

@@ -68,6 +68,18 @@ export const statusAt = (node, position) =>
 
 export const incumbentAt = (node, position) => valueAt(node.incumbent, position, false)
 
+// What was known about a node after "position" events. Identity is fixed at creation;
+// counts, bounds and reasons must not appear before the events that established them.
+export function dataAt(node, events, position) {
+  const data = {}
+  for (const field of IDENTITY_FIELDS) if (node.data[field] !== undefined) data[field] = node.data[field]
+  for (const index of node.events) {
+    if (index >= position) break
+    for (const field of PROGRESS_FIELDS) if (events[index][field] !== undefined) data[field] = events[index][field]
+  }
+  return data
+}
+
 export function pathTo(node) {
   const path = []
   for (let n = node; n; n = n.parent) path.push(n)

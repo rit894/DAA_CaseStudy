@@ -4,7 +4,7 @@ import { makeClue, matchesClues } from '../engine/signature.js'
 import { ALGORITHM } from '../shared/contracts.js'
 import { runInWorker, CancelledError } from '../shared/runner.js'
 import { createPlayer, SPEEDS, CATEGORIES } from '../shared/player.js'
-import { buildTree, statusAt, pathTo, FILTERS } from '../shared/tree-model.js'
+import { buildTree, statusAt, dataAt, pathTo, FILTERS } from '../shared/tree-model.js'
 import { createTreeView, nodeLabel, STATUS_STYLE } from '../shared/tree-view.js'
 import { ALGORITHMS, SCENARIOS, DETAIL_LIMIT } from './registry.js'
 
@@ -168,8 +168,8 @@ function focusNode() {
   return event ? tree.nodes.get(event.nodeId) : null
 }
 
-function renderBoard(node, vars) {
-  const boards = node?.data.boards
+function renderBoard(data, vars) {
+  const boards = data?.boards
   const board = boards?.[boardIndex]
   $('boardPager').hidden = !boards || boards.length < 2
   $('boardIndex').textContent = boards ? `Arrangement ${boardIndex + 1} of ${boards.length}` : ''
@@ -185,7 +185,8 @@ function renderInspector() {
   const node = focusNode()
   // A clicked node shows the state it was created with, without moving playback.
   const vars = !player ? new Map() : inspected ? player.snapshot(inspected.first + 1).vars : player.vars
-  renderBoard(node, vars)
+  const d = node && dataAt(node, summary.trace.events, player.position)
+  renderBoard(d, vars)
   $('inspecting').textContent = !node ? 'Nothing selected.' : inspected ? 'Selected node' : 'Current node'
   if (!node) {
     $('details').replaceChildren()
@@ -196,7 +197,6 @@ function renderInspector() {
   const values = [...Array(CELL_COUNT).keys()].map(cell => vars.get(`cell:${cell}`) ?? 'UNKNOWN')
   const tally = v => values.filter(x => x === v).length
   const isBt = algorithm.id === ALGORITHM.BACKTRACKING
-  const d = node.data
   rows($('details'), [
     ['ID', node.id],
     ['Type', node.kind],
@@ -207,7 +207,7 @@ function renderInspector() {
     ['Square', d.coordinate === undefined ? undefined : cellLabel(d.coordinate)],
     ['Port', d.port],
     ['Outcome', d.outcome],
-    ['Candidates', d.candidateCount],
+    [isBt ? 'Solutions found' : 'Candidates', d.candidateCount],
     ['Classes', d.signatureCount],
     ['Lower bound', d.lowerBound],
     ['Upper bound', d.upperBound],
@@ -221,7 +221,8 @@ function renderInspector() {
   for (const index of node.events) {
     const event = tree && index < player.position && summary.trace.events[index]
     if (event && /CLUE|CONTRADICTION/.test(event.eventType) && event.port)
-      checks.set(event.port, event.eventType.includes('CONTRADICTION') ? 'contradicted' : event.eventType === 'CLUE_MATCH' ? 'matches' : 'unresolved')
+      checks.set(event.port, event.eventType.includes('CONTRADICTION') ? 'contradicted'
+        : event.eventType === 'CLUE_MATCH' ? 'matches' : event.eventType === 'CHECK_CLUE' ? 'being checked' : 'unresolved')
   }
   $('constraints').replaceChildren(...[...checks].map(([port, state]) => el('li', { textContent: `${port}: ${state}` })))
   if (!checks.size) $('constraints').append(el('li', { textContent: 'No clue checks recorded here.' }))
@@ -244,7 +245,7 @@ function renderFooter() {
 
   const result = summary?.result
   $('result').replaceChildren(...(result && !summary.sample ? [el('p', {
-    textContent: [
+    textContent: 'Final result: ' + [
       result.candidates && `${result.candidates.length} candidate arrangements`,
       result.port && `Recommended shot ${result.port}`,
       result.upperBound !== undefined && `bounds ${result.lowerBound}–${result.upperBound}`,
@@ -258,7 +259,8 @@ function renderFooter() {
     ...counts,
     ['Events applied', player?.position],
     ...(summary.sample ? [] : Object.entries(result?.statistics ?? {}).map(([k, v]) => [`final ${k}`, v])),
-    ['Computation', `${summary.computeMs.toFixed(1)} ms`],
+    // The worker times the solver with event recording switched on.
+    [summary.trace.events.length ? 'Computation + recording' : 'Computation', `${summary.computeMs.toFixed(1)} ms`],
     ['Playback', `${(playing / 1000).toFixed(1)} s`]
   ] : [])
 

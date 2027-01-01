@@ -28,14 +28,38 @@ try {
   const board = () => page.locator('#miniBoard div').evaluateAll(cells => cells.map(c => c.className).join())
   const frames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
 
-  // Without the real solvers, Run says so and produces nothing.
+  // Run real Backtracking in the worker before loading any sample.
   await page.selectOption('#scenario', 'demo')
   assert.equal(await clueCount(), 2)
-  await page.click('#run')
-  assert.match(await text('banner'), /not integrated yet \(Yash/)
-  assert.equal(await value(), 0)
-  assert.ok(await page.locator('#play').isDisabled())
   await page.screenshot({ path: shots + 'lab-empty.png' })
+  await page.click('#run')
+  await page.waitForFunction(() => document.querySelector('#result').textContent.includes('45 candidate arrangements'))
+  assert.ok(await page.locator('#banner').isHidden())
+  assert.ok(await page.locator('#play').isEnabled())
+  await page.selectOption('#jumpKind', 'prune')
+  await page.click('#jumpNext')
+  assert.match(await text('details'), /Pruning reason/)
+  await page.click('#finish')
+  assert.match(await text('statistics'), /VALID_SOLUTION\s*45/)
+  await page.screenshot({ path: shots + 'lab-backtracking-real.png' })
+
+  // The inspector must not show the search's answer before playback reaches it.
+  await page.click('#restart')
+  await page.click('#forward')
+  assert.doesNotMatch(await text('details'), /Solutions found/)
+  await page.click('#finish')
+  assert.match(await text('details'), /Solutions found\s*45/)
+
+  // A search cancelled while its events are arriving leaves nothing behind.
+  await page.selectOption('#scenario', 'none')
+  await page.evaluate(() => { document.querySelector('#run').click(); document.querySelector('#cancel').click() })
+  assert.equal(await text('banner'), 'Search cancelled.')
+  await page.waitForTimeout(500)
+  assert.equal(await value(), 0)
+  await page.selectOption('#scenario', 'demo')
+  await page.click('#run')
+  await page.waitForFunction(() => document.querySelector('#result').textContent.includes('45 candidate arrangements'))
+  assert.equal(await page.locator('#timeline').getAttribute('max'), '12191')
 
   // Clues can be added, replaced and removed.
   await page.selectOption('#cluePort', 'B3')
