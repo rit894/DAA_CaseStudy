@@ -80,7 +80,8 @@ export function findBestShot(candidates, options = {}) {
     id,
     key: group.key,
     signature: group.signature,
-    boardCount: group.boards.length
+    boardCount: group.boards.length,
+    boards: group.boards
   }))
 
   const availablePortIndices = []
@@ -92,6 +93,9 @@ export function findBestShot(candidates, options = {}) {
     }
   }
 
+  // The boards a node stands for, attached only to recorded events.
+  const boardsOf = list => onEvent ? { boards: list.flatMap(c => c.boards) } : undefined
+
   let nextEventId = 0
   let nextNodeId = 0
   let eventsEmitted = 0
@@ -101,7 +105,8 @@ export function findBestShot(candidates, options = {}) {
   let bestRootPort = null
   let bestRootCost = Number.POSITIVE_INFINITY
   let rootLowerBound = 0
-  let rootUpperBound = 0
+  let rootUpperBound = null
+  let rolloutPort = null
 
   function emit(eventType, fields) {
     if (!onEvent || eventsEmitted >= maxEvents) {
@@ -140,7 +145,7 @@ export function findBestShot(candidates, options = {}) {
         worstCaseCutoffs: stats.worstCaseCutoffs,
         lowerBound: rootLowerBound,
         upperBound: Number.isFinite(bestRootCost) ? bestRootCost : rootUpperBound,
-        incumbentPort: bestRootPort,
+        incumbentPort: bestRootPort ?? rolloutPort,
         elapsedMs: elapsed,
         status: timedOut ? 'INCOMPLETE' : 'RUNNING'
       })
@@ -148,8 +153,20 @@ export function findBestShot(candidates, options = {}) {
     return timedOut
   }
 
-  // Edge case: 0 or 1 observational signature class already identifies the board.
-  if (classes.length <= 1) {
+  // No arrangement matches: the clues contradict each other. This is not a solved board.
+  if (classes.length === 0) {
+    const rootNode = nextNodeId++
+    stats.statesEvaluated = 1
+    stats.uniqueStates = 1
+    stats.computeMs = nowMs() - startTime
+    const node = { nodeId: rootNode, parentId: null, depth: 0, candidateCount: 0, signatureCount: 0 }
+    emit(BNB_EVENT.CREATE_STATE, { ...node, pseudocodeLine: 1, explanation: 'No candidate arrangements match the clues.' })
+    emit(BNB_EVENT.SEARCH_COMPLETE, { ...node, pseudocodeLine: 12, explanation: 'Inconsistent clues: no arrangement matches, so there is no beam to recommend.' })
+    return { port: null, lowerBound: null, upperBound: null, status: 'INCONSISTENT', statistics: stats }
+  }
+
+  // Edge case: a single observational signature class already identifies the board.
+  if (classes.length === 1) {
     const totalBoards = countBoards(classes)
     const rootNode = nextNodeId++
     stats.statesEvaluated = 1
@@ -166,9 +183,8 @@ export function findBestShot(candidates, options = {}) {
       upperBound: 0,
       incumbent: 0,
       pseudocodeLine: 1,
-      explanation: classes.length === 0
-        ? 'No candidate arrangements match the clues.'
-        : `One signature class remains (${totalBoards} board${totalBoards === 1 ? '' : 's'}); no more beams needed.`
+      ...boardsOf(classes),
+      explanation: `One signature class remains (${totalBoards} board${totalBoards === 1 ? '' : 's'}); no more beams needed.`
     })
     emit(BNB_EVENT.TERMINAL_CLASS, {
       nodeId: rootNode,
@@ -180,9 +196,7 @@ export function findBestShot(candidates, options = {}) {
       upperBound: 0,
       incumbent: 0,
       pseudocodeLine: 2,
-      explanation: classes.length === 0
-        ? 'Empty candidate set — terminal state with cost 0.'
-        : 'All remaining boards share one 20-port signature — terminal cost 0.'
+      explanation: 'All remaining boards share one 20-port signature — terminal cost 0.'
     })
     emit(BNB_EVENT.SEARCH_COMPLETE, {
       nodeId: rootNode,
@@ -246,7 +260,8 @@ export function findBestShot(candidates, options = {}) {
       candidateCount: totalBoards,
       signatureCount: sigCount,
       lowerBound: Number.isFinite(stateLB) ? stateLB : undefined,
-      incumbent: Number.isFinite(alphaLimit) ? alphaLimit : undefined,
+      cutoff: Number.isFinite(alphaLimit) ? alphaLimit : undefined,
+      ...boardsOf(stateClasses),
       pseudocodeLine: 1,
       explanation: `State at depth ${depth}: ${sigCount} signature classes (${totalBoards} board${totalBoards === 1 ? '' : 's'}), ${portIndices.length} unused ports.`
     })
@@ -275,7 +290,7 @@ export function findBestShot(candidates, options = {}) {
       candidateCount: totalBoards,
       signatureCount: sigCount,
       lowerBound: Number.isFinite(stateLB) ? stateLB : undefined,
-      incumbent: Number.isFinite(alphaLimit) ? alphaLimit : undefined,
+      cutoff: Number.isFinite(alphaLimit) ? alphaLimit : undefined,
       pseudocodeLine: 5,
       explanation: maxBranching > 1
         ? `Integer lower bound: ceil(log_${maxBranching}(${sigCount})) = ${stateLB} beam${stateLB === 1 ? '' : 's'}.`
@@ -296,7 +311,7 @@ export function findBestShot(candidates, options = {}) {
         candidateCount: totalBoards,
         signatureCount: sigCount,
         lowerBound: Number.isFinite(stateLB) ? stateLB : undefined,
-        incumbent: Number.isFinite(alphaLimit) ? alphaLimit : undefined,
+        cutoff: Number.isFinite(alphaLimit) ? alphaLimit : undefined,
         pruningReason: `State lower bound ${stateLB} >= threshold ${alphaLimit}`,
         pseudocodeLine: 6,
         explanation: `Pruned state: lower bound ${stateLB} cannot improve threshold ${alphaLimit}.`
@@ -312,7 +327,8 @@ export function findBestShot(candidates, options = {}) {
     if (depth === 0) {
       const ubInfo = computeFeasibleUpperBound(stateClasses, portIndices)
       stats.upperBounds += 1
-      rootUpperBound = Number.isFinite(ubInfo.upperBound) ? ubInfo.upperBound : 0
+      rootUpperBound = Number.isFinite(ubInfo.upperBound) ? ubInfo.upperBound : null
+      rolloutPort = ubInfo.portIndex !== null && Number.isFinite(ubInfo.upperBound) ? PORTS[ubInfo.portIndex] : null
       emit(BNB_EVENT.CALCULATE_UPPER_BOUND, {
         nodeId,
         parentId,
@@ -377,7 +393,8 @@ export function findBestShot(candidates, options = {}) {
         port: portName,
         candidateCount: totalBoards,
         signatureCount: sigCount,
-        incumbent: Number.isFinite(bestCost) ? bestCost : undefined,
+        cutoff: Number.isFinite(bestCost) ? bestCost : undefined,
+        ...boardsOf(stateClasses),
         pseudocodeLine: 3,
         explanation: `Evaluate port ${portName} (${buckets.length} outcome partitions).`
       })
@@ -463,14 +480,14 @@ export function findBestShot(candidates, options = {}) {
           candidateCount: bucketBoards,
           signatureCount: bucket.classes.length,
           lowerBound: Number.isFinite(bucket.lb) ? bucket.lb : undefined,
-          incumbent: Number.isFinite(bestCost - 1) ? bestCost - 1 : undefined,
+          cutoff: Number.isFinite(bestCost - 1) ? bestCost - 1 : undefined,
+          ...boardsOf(bucket.classes),
           pseudocodeLine: 8,
           explanation: `${portName} -> ${bucket.outcome}: ${bucket.classes.length} class${bucket.classes.length === 1 ? '' : 'es'} (${bucketBoards} board${bucketBoards === 1 ? '' : 's'}).`
         })
 
         // If this bucket alone already forces 1 + worst >= bestCost, stop evaluating port.
         if (1 + bucket.lb >= bestCost) {
-          stats.prunedByBound += 1
           stats.worstCaseCutoffs += 1
           portPruned = true
           emit(BNB_EVENT.PRUNE_WORST_CASE, {
@@ -491,6 +508,10 @@ export function findBestShot(candidates, options = {}) {
         }
 
         const childLimit = Number.isFinite(bestCost) ? bestCost - 1 : Number.POSITIVE_INFINITY
+        emit(BNB_EVENT.RECURSIVE_CALL, {
+          nodeId: outcomeNodeId, parentId: portNodeId, depth: depth + 2, port: portName, outcome: bucket.outcome,
+          pseudocodeLine: 9, explanation: `Recurse on the ${bucket.classes.length} classes left after ${portName} -> ${bucket.outcome}.`
+        })
         const child = search(bucket.classes, nextPorts, nextMask, childLimit, depth + 2, outcomeNodeId)
         if (!child.completed) {
           incomplete = true
@@ -510,11 +531,12 @@ export function findBestShot(candidates, options = {}) {
             outcome: bucket.outcome,
             candidateCount: bucketBoards,
             signatureCount: bucket.classes.length,
-            upperBound: Number.isFinite(1 + worstChildCost) ? 1 + worstChildCost : undefined,
+            // child.cost is exact or a proven minimum for this outcome: a lower bound, never an upper one.
+            lowerBound: Number.isFinite(child.cost) ? child.cost : undefined,
             incumbent: Number.isFinite(bestCost) ? bestCost : undefined,
-            pruningReason: `Worst-case ${1 + worstChildCost} >= incumbent ${bestCost}`,
+            pruningReason: `${portName} needs at least ${1 + worstChildCost} beams, not below the incumbent ${bestCost}`,
             pseudocodeLine: 10,
-            explanation: `Cutoff on ${portName} after ${bucket.outcome}: 1 + ${worstChildCost} >= incumbent ${bestCost}.`
+            explanation: `Cutoff on ${portName} after ${bucket.outcome}: its worst case is at least 1 + ${worstChildCost}, not below incumbent ${bestCost}.`
           })
           break
         }
@@ -533,6 +555,7 @@ export function findBestShot(candidates, options = {}) {
           port: portName,
           candidateCount: totalBoards,
           signatureCount: sigCount,
+          lowerBound: portTotal,
           upperBound: portTotal,
           incumbent: Number.isFinite(bestCost) ? bestCost : undefined,
           pseudocodeLine: 11,
@@ -601,18 +624,19 @@ export function findBestShot(candidates, options = {}) {
       nodeId: 0,
       parentId: null,
       depth: 0,
-      port: bestRootPort ?? undefined,
+      port: bestRootPort ?? rolloutPort ?? undefined,
       candidateCount: countBoards(classes),
       signatureCount: classes.length,
       lowerBound: rootLowerBound,
-      upperBound: Number.isFinite(bestRootCost) ? bestRootCost : rootUpperBound,
+      upperBound: Number.isFinite(bestRootCost) ? bestRootCost : rootUpperBound ?? undefined,
       incumbent: Number.isFinite(bestRootCost) ? bestRootCost : undefined,
       pseudocodeLine: 12,
       explanation: `Search stopped before completion (time budget ${budgetMs}ms reached). Result is provisional.`
     })
     checkBudgetAndProgress(true)
+    // Before the exact search improves on it, the rollout strategy is the best one known.
     return {
-      port: bestRootPort,
+      port: bestRootPort ?? rolloutPort,
       lowerBound: rootLowerBound,
       upperBound: Number.isFinite(bestRootCost) ? bestRootCost : rootUpperBound,
       status: 'INCOMPLETE',

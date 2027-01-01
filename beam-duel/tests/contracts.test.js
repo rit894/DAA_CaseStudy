@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { ALGORITHM, BACKTRACKING_EVENT, BNB_EVENT, eventProblems } from '../shared/contracts.js'
 
 test('event names match the specification', () => {
-  assert.equal(Object.keys(BACKTRACKING_EVENT).length, 14)
-  assert.equal(Object.keys(BNB_EVENT).length, 16)
+  assert.equal(Object.keys(BACKTRACKING_EVENT).length, 15)
+  assert.equal(Object.keys(BNB_EVENT).length, 17)
 })
 
 test('eventProblems accepts a valid event and names each violation', () => {

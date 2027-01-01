@@ -8,14 +8,14 @@ const names = list => Object.freeze(Object.fromEntries(list.map(n => [n, n])))
 export const BACKTRACKING_EVENT = names([
   'ENTER_NODE', 'PLACE_BALL', 'PLACE_EMPTY', 'CHECK_CLUE', 'CLUE_MATCH', 'CLUE_UNRESOLVED',
   'CLUE_CONTRADICTION', 'PRUNE_TOO_MANY', 'PRUNE_INSUFFICIENT', 'PRUNE_CONTRADICTION',
-  'VALID_SOLUTION', 'BACKTRACK', 'EXIT_NODE', 'SEARCH_COMPLETE'
+  'VALID_SOLUTION', 'BACKTRACK', 'EXIT_NODE', 'SEARCH_COMPLETE', 'RECURSIVE_CALL'
 ])
 
 export const BNB_EVENT = names([
   'CREATE_STATE', 'SELECT_PORT', 'PARTITION_CANDIDATES', 'CREATE_OUTCOME', 'CALCULATE_LOWER_BOUND',
   'CALCULATE_UPPER_BOUND', 'COMPARE_BOUND', 'UPDATE_INCUMBENT', 'PRUNE_BY_BOUND', 'PRUNE_WORST_CASE',
   'SKIP_UNINFORMATIVE_PORT', 'TERMINAL_CLASS', 'RETURN_COST', 'OPTIMAL_PORT_FOUND',
-  'SEARCH_INCOMPLETE', 'SEARCH_COMPLETE'
+  'SEARCH_INCOMPLETE', 'SEARCH_COMPLETE', 'RECURSIVE_CALL'
 ])
 
 const EVENTS_BY_ALGORITHM = {
@@ -26,7 +26,7 @@ const EVENTS_BY_ALGORITHM = {
 const EVENT_FIELDS = new Set([
   'eventId', 'algorithm', 'eventType', 'nodeId', 'parentId', 'depth', 'decision', 'coordinate', 'port',
   'outcome', 'candidateCount', 'signatureCount', 'lowerBound', 'upperBound', 'incumbent',
-  'pruningReason', 'pseudocodeLine', 'stateDelta', 'explanation', 'boards'
+  'pruningReason', 'pseudocodeLine', 'stateDelta', 'explanation', 'boards', 'cutoff'
 ])
 
 // Returns a list of problems; an empty list means the event follows the contract.
@@ -61,7 +61,11 @@ export function eventProblems(event) {
  * @property {?string} port             null when one signature class remains
  * @property {number} lowerBound
  * @property {number} upperBound
- * @property {'OPTIMAL'|'INCOMPLETE'|'SOLVED'} status
+ * @property {'OPTIMAL'|'INCOMPLETE'|'SOLVED'|'INCONSISTENT'} status
+ *   SOLVED: one signature class remains. INCONSISTENT: no arrangement matches; both bounds are null.
+ *
+ * In events, lowerBound and upperBound are proven bounds (equal means exact). cutoff is the cost a
+ * branch must beat, and incumbent the best cost found so far; neither is a bound on the node.
  * @property {Object} statistics
  *
  * solveBacktracking(clues: Clue[], options: {onEvent?}) => BacktrackingResult

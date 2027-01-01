@@ -71,12 +71,12 @@ test('ceilLogInt computes exact integer ceiling logs without floating-point drif
   assert.equal(ceilLogInt(10, 1), Number.POSITIVE_INFINITY)
 })
 
-test('terminal states return SOLVED with port null (0, 1, and equivalent pair)', () => {
+test('terminal states return SOLVED with port null (1 and equivalent pair); none is INCONSISTENT', () => {
   const emptyRes = findBestShot([])
   assert.equal(emptyRes.port, null)
-  assert.equal(emptyRes.status, 'SOLVED')
-  assert.equal(emptyRes.lowerBound, 0)
-  assert.equal(emptyRes.upperBound, 0)
+  assert.equal(emptyRes.status, 'INCONSISTENT')
+  assert.equal(emptyRes.lowerBound, null)
+  assert.equal(emptyRes.upperBound, null)
 
   const single = [createBoard([cellIndex(1, 5), cellIndex(3, 3), cellIndex(5, 1)])]
   const singleRes = findBestShot(single)
