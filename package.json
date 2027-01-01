@@ -1,11 +1,13 @@
 {
   "name": "daa_casestudy",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Beam Duel — Group 10 cinematic DAA case study",
+  "private": true,
   "scripts": {
-    "test": "node smoke.cjs",
-    "start": "python preview.py"
+    "test": "node tests/presentation/smoke.cjs",
+    "test:presentation": "npm test && node tests/presentation/controls-check.cjs && node tests/presentation/startup-check.cjs && node tests/presentation/wheel-check.cjs && node tests/presentation/wheel-check.cjs --loss && node tests/presentation/check.cjs",
+    "test:visual": "node tests/presentation/visual.cjs",
+    "start": "python scripts/preview.py"
   },
   "repository": {
     "type": "git",

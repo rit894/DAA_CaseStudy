@@ -29,4 +29,4 @@ module.exports=async function gallery(page,go){
  await page.click('#solo')
  await page.waitForSelector('#cardNav')
 }
-if(require.main===module)require('../smoke.cjs').run([module.exports])
+if(require.main===module)require('./smoke.cjs').run([module.exports])

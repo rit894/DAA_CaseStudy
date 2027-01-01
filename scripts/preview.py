@@ -20,7 +20,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    handler = partial(PreviewHandler, directory=str(Path(__file__).resolve().parent))
+    handler = partial(PreviewHandler, directory=str(Path(__file__).resolve().parents[1]))
     with PreviewServer(("127.0.0.1", 8094), handler) as server:
         print("BEAM DUEL preview at http://127.0.0.1:8094/", flush=True)
         try:

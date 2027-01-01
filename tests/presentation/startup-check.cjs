@@ -30,7 +30,7 @@ async function run(){
    await home.waitForFunction(()=>document.querySelector('#heading').textContent==='Group 10')
    await home.close()
    await team.close()
-   const file=await load(pathToFileURL(path.resolve(__dirname,'../index.html')).href+'#team')
+   const file=await load(pathToFileURL(path.resolve(__dirname,'../../index.html')).href+'#team')
    await file.waitForSelector('#openCard')
    assert.equal(await file.textContent('#heading'),'Group 10')
    await file.close()

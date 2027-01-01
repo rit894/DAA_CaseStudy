@@ -1,7 +1,7 @@
 ﻿const assert=require('node:assert/strict')
 const {chromium}=require('playwright-core')
 async function run(checks){
- const {examples,trace}=await import('./experience/beams.mjs')
+ const {examples,trace}=await import('../../experience/beams.mjs')
  assert.deepEqual(examples.map(e=>trace(e).outcome),['Hit','R2','Reflection','Reflection','B2'])
  assert.deepEqual(trace(examples[1]).path,[[2,-1],[2,0],[2,1],[3,1],[4,1],[5,1]])
  assert.deepEqual(trace(examples[2]).path,[[2,-1],[2,0],[2,1],[2,0],[2,-1]])
@@ -35,4 +35,4 @@ async function run(checks){
  }finally{await browser.close()}
 }
 module.exports={run}
-if(require.main===module)run([require('./experience/gallery-check.cjs'),require('./experience/chamber-check.cjs')]).catch(e=>{console.error(e);process.exitCode=1})
+if(require.main===module)run([require('./gallery-check.cjs'),require('./chamber-check.cjs')]).catch(e=>{console.error(e);process.exitCode=1})

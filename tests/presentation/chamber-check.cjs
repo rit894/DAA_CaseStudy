@@ -14,4 +14,4 @@ module.exports=async function chamber(page,go){
  await page.click('#view')
  await page.waitForFunction(()=>scrollY===0)
 }
-if(require.main===module)require('../smoke.cjs').run([module.exports])
+if(require.main===module)require('./smoke.cjs').run([module.exports])

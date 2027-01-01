@@ -16,7 +16,7 @@ for(const width of [1050,390,320]){
  await heading('Group 10')
  const y=await page.evaluate(()=>scrollY)
  await page.waitForTimeout(500)
- await page.screenshot({path:'node_modules/team'+width+'.png'})
+ await page.screenshot({path:'.verification/tests/team'+width+'.png'})
  if(width<500)await page.touchscreen.tap(width/2,page.viewportSize().height/2)
  else{
    await page.mouse.move(width/2,360)
@@ -24,7 +24,7 @@ for(const width of [1050,390,320]){
    await page.mouse.click(width/2,360)
  }
  await page.waitForSelector('#detail[open]')
- await page.screenshot({path:'node_modules/detail'+width+'.png'})
+ await page.screenshot({path:'.verification/tests/detail'+width+'.png'})
  assert.equal(await page.innerText('#detailTitle'),'Group 10')
  const roster=await page.textContent('#detailSummary')
  assert.equal(roster,await page.textContent('#description'))
