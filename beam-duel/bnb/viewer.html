@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Beam Duel · Branch &amp; Bound Optimization Tree (Phases 6–7)</title>
+  <link rel="stylesheet" href="./viewer.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>BEAM DUEL</h1>
+      <span class="subtitle">Branch &amp; Bound · Phases 6–7 (MNSS)</span>
+    </div>
+    <div class="controls">
+      <label class="inline">
+        Scenario
+        <select id="scenarioSelect">
+          <option value="demo">Demo clues: T2→L1, L3→B2 (45 boards)</option>
+          <option value="small">Compact: T2→L1, L3→B2, T4→L4</option>
+          <option value="physics">Beam physics: T3→HIT, T2→L2, T4→REFLECTION</option>
+          <option value="none">No clues (2,300 boards · live stats)</option>
+          <option value="custom">Custom clues…</option>
+        </select>
+      </label>
+      <label class="inline">
+        Budget (ms)
+        <input id="budgetInput" type="number" min="100" max="60000" step="100" value="8000" />
+      </label>
+      <button id="runBtn" class="primary">Run Solver</button>
+      <button id="cancelBtn" disabled>Cancel</button>
+      <button id="verifyAllBtn" title="Evaluate every unused root port independently">Verify All Root Ports</button>
+    </div>
+  </header>
+
+  <section id="customCluesBar" class="custom-bar" hidden>
+    <label>
+      Clues (comma-separated, e.g. <code>T2=EXIT:L1, L3=EXIT:B2</code>)
+      <input id="customCluesInput" type="text" value="T2=EXIT:L1, L3=EXIT:B2" />
+    </label>
+    <span class="hint">Outcomes: <code>HIT</code>, <code>REFLECTION</code>, or <code>EXIT:&lt;port&gt;</code></span>
+  </section>
+
+  <div class="banner-row">
+    <span id="statusBadge" class="badge neutral">Ready</span>
+    <span id="modeBadge" class="badge info">≤ 50 candidates: Detailed Tree · &gt; 50: Live Counters</span>
+    <span id="optimalBanner" class="optimal-banner" hidden></span>
+    <span id="errorText" class="error-text" role="alert"></span>
+  </div>
+
+  <main class="workspace">
+    <section class="viewport-pane">
+      <div class="toolbar">
+        <div class="legend" aria-label="Node legend">
+          <span><i class="shape circle"></i> State</span>
+          <span><i class="shape square"></i> Port choice</span>
+          <span><i class="shape diamond"></i> Outcome</span>
+          <span><i class="swatch red"></i> Cut</span>
+          <span><i class="swatch gold"></i> Best update</span>
+          <span><i class="swatch green"></i> Terminal / Optimal</span>
+        </div>
+        <div class="view-actions">
+          <button id="zoomOutBtn" title="Zoom out (-)">−</button>
+          <button id="zoomInBtn" title="Zoom in (+)">+</button>
+          <button id="fitBtn" title="Fit tree (F)">Fit</button>
+          <button id="expandAllBtn">Expand All</button>
+          <button id="toggleCollapseBtn" disabled>Collapse Node</button>
+        </div>
+      </div>
+
+      <div id="canvasWrap" class="canvas-wrap">
+        <canvas id="treeCanvas"></canvas>
+        <div id="liveOverlay" class="live-overlay" hidden>
+          <div class="live-card">
+            <h2>Live Search Counters (&gt; 50 candidates)</h2>
+            <p id="liveSubtitle">Detailed tree replay is disabled above 50 physical candidates to keep the interface responsive.</p>
+            <div class="live-grid">
+              <div><small>Status</small><strong id="liveStatus">IDLE</strong></div>
+              <div><small>Elapsed</small><strong id="liveElapsed">0 ms</strong></div>
+              <div><small>Lower Bound</small><strong id="liveLB">—</strong></div>
+              <div><small>Upper Bound</small><strong id="liveUB">—</strong></div>
+              <div><small>Incumbent Port</small><strong id="livePort">—</strong></div>
+              <div><small>States Evaluated</small><strong id="liveStates">0</strong></div>
+              <div><small>Unique / Repeated</small><strong id="liveUniqRep">0 / 0</strong></div>
+              <div><small>Pruned / Cutoffs</small><strong id="livePruned">0 / 0</strong></div>
+            </div>
+            <p id="provisionalNote" class="provisional-note" hidden>
+              PROVISIONAL: Search stopped before completing all branches. Bounds reflect work finished so far.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div id="playbackBar" class="playback-bar">
+        <button id="startBtn" title="First event">⏮</button>
+        <button id="prevBtn" title="Step back (Left)">◀</button>
+        <button id="playBtn" class="primary" title="Play / Pause (Space)">Play</button>
+        <button id="nextBtn" title="Step forward (Right)">▶</button>
+        <button id="endBtn" title="Last event">⏭</button>
+        <input id="scrubber" type="range" min="0" max="0" value="0" aria-label="Event position" />
+        <span id="eventCounter" class="mono">0 / 0</span>
+        <select id="speedSelect" aria-label="Playback speed">
+          <option value="600">0.5×</option>
+          <option value="250" selected>1×</option>
+          <option value="100">2.5×</option>
+          <option value="35">7×</option>
+          <option value="10">Fast</option>
+        </select>
+        <div class="jumps">
+          <button id="prevCutBtn" title="Previous cut">← Cut</button>
+          <button id="nextCutBtn" title="Next cut">Cut →</button>
+          <button id="nextIncumbentBtn" title="Next incumbent improvement">Best →</button>
+          <button id="jumpOptimalBtn" title="Jump to proven optimal port">Optimal</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-pane">
+      <section class="panel-card">
+        <h3>Current Event &amp; Bound Check</h3>
+        <div id="eventTypeLabel" class="event-pill">Waiting</div>
+        <p id="eventExplanation" class="explanation">Choose a scenario and click Run Solver to build the optimization tree.</p>
+        <dl class="kv" id="boundDetails">
+          <div><dt>Node</dt><dd id="detailNode">—</dd></div>
+          <div><dt>Port / Outcome</dt><dd id="detailPort">—</dd></div>
+          <div><dt>Classes / Boards</dt><dd id="detailCounts">—</dd></div>
+          <div><dt>Lower Bound</dt><dd id="detailLB">—</dd></div>
+          <div><dt>Upper Bound</dt><dd id="detailUB">—</dd></div>
+          <div><dt>Incumbent</dt><dd id="detailIncumbent">—</dd></div>
+        </dl>
+        <p id="detailPartition" class="partition-note" hidden></p>
+        <p id="detailPrune" class="prune-note" hidden></p>
+      </section>
+
+      <section class="panel-card">
+        <h3>All Root Ports Verification</h3>
+        <div id="rootPortsWrap" class="root-ports-wrap">
+          <p class="muted">Click “Verify All Root Ports” to confirm every optimal port on the selected scenario.</p>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <h3>Statistics (Exact, No Memoization)</h3>
+        <dl class="kv stats-grid" id="statsGrid">
+          <div><dt>Candidates / Classes</dt><dd id="statCand">—</dd></div>
+          <div><dt>States Evaluated</dt><dd id="statStates">0</dd></div>
+          <div><dt>Unique / Repeated</dt><dd id="statUniqRep">0 / 0</dd></div>
+          <div><dt>Decision / Outcome</dt><dd id="statDecOut">0 / 0</dd></div>
+          <div><dt>Partitions</dt><dd id="statParts">0</dd></div>
+          <div><dt>Bounds (LB / UB)</dt><dd id="statBounds">0 / 0</dd></div>
+          <div><dt>Pruned / Cutoffs</dt><dd id="statPruned">0 / 0</dd></div>
+          <div><dt>Incumbent Updates</dt><dd id="statInc">0</dd></div>
+          <div><dt>Terminal States</dt><dd id="statTerm">0</dd></div>
+          <div><dt>Max Depth / Time</dt><dd id="statDepthTime">0 / 0 ms</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel-card">
+        <h3>Pseudocode</h3>
+        <ol id="pseudocodeList" class="pseudocode"></ol>
+      </section>
+
+      <section class="panel-card">
+        <h3>Recorded Cuts &amp; Improvements</h3>
+        <div class="lists-split">
+          <div>
+            <h4>Cuts (<span id="cutsCount">0</span>)</h4>
+            <ul id="cutsList" class="jump-list"></ul>
+          </div>
+          <div>
+            <h4>Best Updates (<span id="incListCount">0</span>)</h4>
+            <ul id="incList" class="jump-list"></ul>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>
