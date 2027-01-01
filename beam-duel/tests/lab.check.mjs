@@ -228,6 +228,12 @@ try {
   await lab.waitForFunction(() => /Optimal first beams \(worst case 4\): T4, R1, R2, R3, R4, B3, B5\./.test(document.querySelector('#result').textContent))
   await lab.click('[data-tree="fit"]')
   await lab.screenshot({ path: shots + 'lab-bnb-real.png' })
+  // The real result and its controls fit narrower screens.
+  for (const width of [1024, 390, 320]) {
+    await lab.setViewportSize({ width, height: 780 })
+    assert.ok(await lab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `horizontal scroll at ${width}`)
+  }
+  await lab.setViewportSize({ width: 1366, height: 768 })
 
   await lab.selectOption('#scenario', 'impossible')
   await lab.click('#run')
