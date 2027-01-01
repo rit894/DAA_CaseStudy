@@ -2,40 +2,17 @@
 // The winning squares are worked out from public clues only.
 // Screenshots go to a temp folder; set SHOTS=<folder> to keep them elsewhere.
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
-import { existsSync, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { extname, join, normalize, resolve as resolvePath, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright-core'
+import { join, resolve as resolvePath, sep } from 'node:path'
 import { PORTS, allBoards, matchesClues, makeClue, areEquivalent } from '../engine/index.js'
+import { startSite, launch } from './serve.mjs'
 
-const root = fileURLToPath(new URL('../../', import.meta.url))
 const shots = resolvePath(process.env.SHOTS || join(tmpdir(), 'beam-duel-shots')) + sep
 mkdirSync(shots, { recursive: true })
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
-const server = createServer(async (req, res) => {
-  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
-  if (path.endsWith('/')) path += 'index.html'
-  const file = normalize(join(root, path))
-  try {
-    if (!file.startsWith(root.endsWith(sep) ? root : root + sep)) throw new Error('outside')
-    const body = await readFile(file)
-    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' })
-    res.end(body)
-  } catch {
-    res.writeHead(404).end()
-  }
-})
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-const url = `http://127.0.0.1:${server.address().port}/beam-duel/`
-
-const bundled = chromium.executablePath()
-const browser = await chromium.launch({
-  executablePath: existsSync(bundled) ? bundled : bundled.replace('1260', '1255'),
-  args: ['--enable-unsafe-swiftshader']
-})
+const site = await startSite()
+const url = site.url + 'beam-duel/'
+const browser = await launch()
 
 // Seeded so that repeated runs show the same matches.
 const seedRandom = (page, seed) =>
@@ -234,5 +211,5 @@ try {
   console.log('animated mode passed')
 } finally {
   await browser.close()
-  server.close()
+  site.close()
 }
