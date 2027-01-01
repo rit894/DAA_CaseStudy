@@ -16,17 +16,23 @@
 
 ## Get started
 
+Needs Git, Python 3 and Node 22 or later (tested on 24.15). Replace `<name>` with `yash`, `mnss` or `rithu`.
+
 ```
-git fetch origin
-git switch -c beam-duel/<yourname> origin/beam-duel/rithwik
+git clone https://github.com/rit894/DAA_CaseStudy.git
+cd DAA_CaseStudy
+git switch -c beam-duel/<name> origin/beam-duel-game
 npm ci
 cd beam-duel
+npx playwright-core install chromium
 npm test
+npm run test:ui
+git push -u origin beam-duel/<name>
 ```
 
-Use your own Git identity. Open pull requests into `beam-duel-game`. Never into `main`.
-Phase 1 is in `beam-duel-game`. Phase 2 is still on `beam-duel/rithwik`, so branch from it as above,
-or run `git merge origin/beam-duel/rithwik` in a branch you already have.
+With an existing clone, replace the first two lines with `git fetch origin` inside it.
+Use your own Git identity. Open pull requests into `beam-duel-game`, never into `main`.
+Phases 0 to 2 are merged into `beam-duel-game` (pull requests 1 and 2).
 
 ## Shared representations
 
@@ -150,6 +156,17 @@ Inside `beam-duel/`:
 - `npm test`: engine, contracts and rules.
 - `npm run test:ui`: browser checks for the game, tree viewport and Lab (needs Playwright's Chromium: `npx playwright-core install chromium`).
   Set `SHOTS=docs/screenshots` to refresh the committed screenshots.
+
+## Integration risks
+
+- **Browser check expects no solvers.** `tests/lab.check.mjs` asserts the "not integrated yet" message
+  for both. Whoever sets `ready: true` must update that assertion in the same pull request.
+- **Candidates are not yet taken from Backtracking.** `candidatesFor` in `lab/main.js` always uses a
+  reference filter. MNSS must switch it to Yash's solver once both exist (Phase 6 requirement).
+- **Shared files.** Yash and MNSS both edit `lab/registry.js` and `lab/pseudocode.js`. Change only your
+  own entry, and merge `beam-duel-game` before opening a pull request.
+- **Sample traces** must point at lines that exist in your pseudocode listing (`tests/lab.test.js`).
+- **Trace size.** Recording stops at 400,000 events. Measure your real event count early.
 
 ## Pending and limitations
 
