@@ -11,7 +11,7 @@ export const ALGORITHMS = Object.freeze({
     title: 'Backtracking',
     question: 'Where could the balls be?',
     owner: 'Yash, Phase 3',
-    ready: false,
+    ready: true,
     moduleUrl: url('../backtracking/solver.js'),
     exportName: 'solveBacktracking',
     sample: { moduleUrl: url('./fixtures/backtracking-sample.js'), exportName: 'sampleBacktracking' },

@@ -10,7 +10,7 @@
 | 1C 3D board | Rithwik | Done |
 | 2A–2B Events, playback, tree | Rithwik | Done |
 | 2C–2D Lab interface | Rithwik | Done |
-| 3–5 Backtracking | Yash | Can start now (solver) |
+| 3–5 Backtracking | Yash | Phase 3 solver integrated here, phases 4–5 pending |
 | 6–7 Branch and Bound | MNSS | Can start now (solver) |
 | 8–9 Metrics and integration | Rithu | Waiting for solvers |
 
@@ -18,15 +18,14 @@
 
 ```
 git fetch origin
-git switch -c beam-duel/<yourname> origin/beam-duel/rithwik
+git switch -c beam-duel/<yourname> origin/beam-duel-game
 npm ci
 cd beam-duel
 npm test
 ```
 
 Use your own Git identity. Open pull requests into `beam-duel-game`. Never into `main`.
-Phase 1 is in `beam-duel-game`. Phase 2 is still on `beam-duel/rithwik`, so branch from it as above,
-or run `git merge origin/beam-duel/rithwik` in a branch you already have.
+Phases 1 and 2 are merged into `beam-duel-game`. For Phase 3 before integration, use `origin/beam-duel/rithwik-phase3`.
 
 ## Shared representations
 
@@ -153,7 +152,7 @@ Inside `beam-duel/`:
 
 ## Pending and limitations
 
-- The Lab has no real solver yet. Its sample traces are hand-written test data and are labelled so.
+- Backtracking runs on public clues. Select Main demonstration and Run for 45 candidates. Load sample trace still uses hand-written data. Branch and Bound is pending.
 - Firing the recommended beam from the Lab belongs to Phase 7.
 - A clicked node shows the board as it was when the node was created.
 - `engine` rejects anything but three distinct cells.
