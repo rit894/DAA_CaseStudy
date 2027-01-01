@@ -121,6 +121,7 @@ body.descending footer{justify-content:flex-end}
 #detailArt canvas{position:static;height:100%;width:auto;transform:translateX(-54%)}
 dialog:has(#detailArt[hidden]) article{width:100%}
 #console{display:grid;place-content:center;justify-items:center;background:transparent;box-shadow:none;text-align:center;pointer-events:none}
+#console a,#recovery a{color:#a7e9df;pointer-events:auto;text-underline-offset:.14em}
 #console[hidden],#shots[hidden]{display:none}
 #console h2{font:normal clamp(28px,6vw,88px)/1.1 Georgia;letter-spacing:-.04em;text-transform:none;margin:14px 0;text-shadow:0 0 35px #44dddd80}
 #shots{position:absolute;z-index:3;left:50%;transform:translateX(-50%);top:76%;display:flex;align-items:center;text-align:center;gap:8px;width:min(520px,91vw);background:#050d17ed;border:1px solid #73dada55;border-radius:18px;padding:8px}
@@ -182,8 +183,10 @@ async function launch(){
   const status=document.getElementById('status')
   const retry=document.getElementById('retry')
   if(location.protocol==='file:'){
-    // ES modules need an HTTP origin. Use the same loopback server as npm start.
-    location.replace('http://127.0.0.1:8094/experience/'+location.search+location.hash)
+    const local=document.createElement('script')
+    local.src='../scripts/local-file.js'
+    local.onerror=()=>{status.textContent='Serve this presentation over HTTP to load the 3D modules.'}
+    document.head.append(local)
     return
   }
   retry.onclick=()=>location.reload()

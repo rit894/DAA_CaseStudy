@@ -8,7 +8,9 @@
     "test:presentation": "npm test && node tests/presentation/controls-check.cjs && node tests/presentation/startup-check.cjs && node tests/presentation/wheel-check.cjs && node tests/presentation/wheel-check.cjs --loss && node tests/presentation/check.cjs",
     "test:engine": "node tests/integration/engine.mjs",
     "test:visual": "node tests/presentation/visual.cjs",
-    "start": "python scripts/preview.py"
+    "start": "python scripts/preview.py",
+    "stage": "python scripts/stage.py",
+    "test:routes": "node tests/integration/routes.cjs"
   },
   "repository": {
     "type": "git",

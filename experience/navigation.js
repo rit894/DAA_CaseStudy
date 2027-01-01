@@ -16,6 +16,7 @@ export function jumpToAnchor(){
 
 const $=id=>document.getElementById(id)
 const main=document.querySelector('main')
+const gameLink=document.querySelector('#console a')
 // Keep the native scroll track and HTML chapters usable without WebGL.
 export function fallback(){
   const screen=new AbortController()
@@ -39,7 +40,8 @@ export function fallback(){
     if(i===last)return
     last=i
     pane.scrollTop=0
-    title.textContent=slides[i][0]
+    if(i===10&&gameLink)title.replaceChildren(gameLink.cloneNode(true))
+    else title.textContent=slides[i][0]
     summary.classList.toggle('roster',i===3)
     summary.textContent=slides[i][1]
     $('view').textContent=i===slides.length-1?'Return to start':'Next scene'
