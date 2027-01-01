@@ -109,6 +109,7 @@ export function solveBacktracking(clues, { onEvent, onProgress } = {}) {
         const key = 'cell:' + depth
         emit?.(place ? 'PLACE_BALL' : 'PLACE_EMPTY', place ? 12 : 15,
           `Try ${value} at ${cellLabel(depth)}.`, { stateDelta: [{ key, from: 'UNKNOWN', to: value }] })
+        emit?.('RECURSIVE_CALL', place ? 13 : 16, `Recurse to decide the remaining ${remaining - 1} cells.`)
         visit(depth + 1, nodeId, value)
         cells[depth] = 'UNKNOWN'
         if (place) balls.pop()
