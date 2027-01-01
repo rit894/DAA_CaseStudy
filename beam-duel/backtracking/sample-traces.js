@@ -28,7 +28,7 @@ function createTraceBuilder(clues) {
   function setCell(cell, nextValue) {
     const prevValue = board[cell]
     board[cell] = nextValue
-    return { [`cell:${cell}`]: { from: prevValue, to: nextValue } }
+    return [{ key: `cell:${cell}`, from: prevValue, to: nextValue }]
   }
 
   function enterNode(parentId, depth, decision, cell, explanation) {

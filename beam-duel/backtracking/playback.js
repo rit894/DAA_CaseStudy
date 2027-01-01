@@ -99,15 +99,15 @@ export function validateBacktrackingTrace(events) {
     seenNodes.add(ev.nodeId)
 
     if (ev.stateDelta) {
-      for (const [key, change] of Object.entries(ev.stateDelta)) {
-        const cellIdx = parseCellDeltaKey(key)
+      for (const change of ev.stateDelta) {
+        const cellIdx = parseCellDeltaKey(change.key)
         if (cellIdx === null) continue
         if (!change || typeof change !== 'object' || !('from' in change) || !('to' in change)) {
-          problems.push(`event ${i}: stateDelta[${key}] must have { from, to }`)
+          problems.push(`event ${i}: stateDelta[${change.key}] must have { from, to }`)
           continue
         }
         if (board[cellIdx] !== change.from) {
-          problems.push(`event ${i}: stateDelta[${key}] expected from=${board[cellIdx]}, got ${change.from}`)
+          problems.push(`event ${i}: stateDelta[${change.key}] expected from=${board[cellIdx]}, got ${change.from}`)
         }
         board[cellIdx] = change.to
       }
@@ -135,8 +135,8 @@ export function validateBacktrackingTrace(events) {
 function applyDelta(board, stateDelta, direction) {
   const changedCells = []
   if (!stateDelta) return changedCells
-  for (const [key, change] of Object.entries(stateDelta)) {
-    const idx = parseCellDeltaKey(key)
+  for (const change of stateDelta) {
+    const idx = parseCellDeltaKey(change.key)
     if (idx === null || !change) continue
     board[idx] = direction === 'forward' ? change.to : change.from
     changedCells.push(idx)
@@ -235,7 +235,7 @@ export function createBacktrackingPlayer(events, clues = []) {
     }
     counters.maxDepth = prevIndex >= 0 ? maxDepthAt[prevIndex] : 0
     lastChangedCells = prevIndex >= 0 && list[prevIndex].stateDelta
-      ? Object.keys(list[prevIndex].stateDelta).map(parseCellDeltaKey).filter(c => c !== null)
+      ? list[prevIndex].stateDelta.map(change => parseCellDeltaKey(change.key)).filter(c => c !== null)
       : []
   }
 
