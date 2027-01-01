@@ -43,6 +43,24 @@ try {
   assert.match(await text('statistics'), /VALID_SOLUTION\s*45/)
   await page.screenshot({ path: shots + 'lab-backtracking-real.png' })
 
+  // The inspector must not show the search's answer before playback reaches it.
+  await page.click('#restart')
+  await page.click('#forward')
+  assert.doesNotMatch(await text('details'), /Solutions found/)
+  await page.click('#finish')
+  assert.match(await text('details'), /Solutions found\s*45/)
+
+  // A search cancelled while its events are arriving leaves nothing behind.
+  await page.selectOption('#scenario', 'none')
+  await page.evaluate(() => { document.querySelector('#run').click(); document.querySelector('#cancel').click() })
+  assert.equal(await text('banner'), 'Search cancelled.')
+  await page.waitForTimeout(500)
+  assert.equal(await value(), 0)
+  await page.selectOption('#scenario', 'demo')
+  await page.click('#run')
+  await page.waitForFunction(() => document.querySelector('#result').textContent.includes('45 candidate arrangements'))
+  assert.equal(await page.locator('#timeline').getAttribute('max'), '12191')
+
   // Clues can be added, replaced and removed.
   await page.selectOption('#cluePort', 'B3')
   await page.selectOption('#clueOutcome', 'HIT')
