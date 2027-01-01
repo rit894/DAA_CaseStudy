@@ -107,6 +107,9 @@ function render() {
     return card
   }))
 
+  // The Lab receives only what both players can already see.
+  $('labLink').href = 'lab/' + (state.clues.length ? `#clues=${state.clues.map(c => `${c.port}:${c.outcome}`).join(',')}` : '')
+
   $('turn').textContent = won ? `${state.players[state.winner]} wins!` : `${state.players[state.current]}’s turn`
 
   for (const port of PORTS) {

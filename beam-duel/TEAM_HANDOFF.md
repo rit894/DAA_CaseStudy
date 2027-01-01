@@ -8,7 +8,8 @@
 | 1A Engine and contracts | Rithwik | Done |
 | 1B Gameplay | Rithwik | Done |
 | 1C 3D board | Rithwik | Done |
-| 2 Algorithm Lab | Rithwik | Not started |
+| 2A–2B Events, playback, tree | Rithwik | Done |
+| 2C–2D Lab interface | Rithwik | Done |
 | 3–5 Backtracking | Yash | Can start now (solver) |
 | 6–7 Branch and Bound | MNSS | Can start now (solver) |
 | 8–9 Metrics and integration | Rithu | Waiting for solvers |
@@ -24,7 +25,8 @@ npm test
 ```
 
 Use your own Git identity. Open pull requests into `beam-duel-game`. Never into `main`.
-Until Rithwik's work is merged into `beam-duel-game`, branch from `beam-duel/rithwik` as above.
+Phase 1 is in `beam-duel-game`. Phase 2 is still on `beam-duel/rithwik`, so branch from it as above,
+or run `git merge origin/beam-duel/rithwik` in a branch you already have.
 
 ## Shared representations
 
@@ -55,6 +57,37 @@ Until Rithwik's work is merged into `beam-duel-game`, branch from `beam-duel/rit
 - `eventId` and `nodeId` are integers counting from 0; the root's `parentId` is `null`.
 - `stateDelta` must be reversible (record both the old and new value), so playback can step back.
 - Cancel a worker-run search by terminating the worker.
+
+## Making your solver visible
+
+Add your entry point here, then set `ready: true` for it in `beam-duel/lab/registry.js`.
+The Lab loads it in a Web Worker:
+
+| Owner | File | Export |
+|---|---|---|
+| Yash | `beam-duel/backtracking/solver.js` | `solveBacktracking(clues, {onEvent, onProgress})` |
+| MNSS | `beam-duel/bnb/solver.js` | `findBestShot(candidates, {usedPorts, onEvent, onProgress, budgetMs})` |
+
+Rules the player and tree rely on (`shared/player.js`, `shared/tree-model.js`):
+
+- The first event that names a `nodeId` creates that node. Its `parentId` must already exist.
+  That event also fixes its `decision`, `coordinate`, `port` and `outcome`; later events cannot change them.
+- Set `pseudocodeLine` to a line of your listing in `lab/pseudocode.js` (1 = first line), and
+  `explanation` to the sentence the audience should read.
+- `result.statistics` is shown as "final" values. Call `onProgress({...})` during long searches.
+- The Lab calls your solver with `onEvent` omitted when Branch and Bound has more than 50 candidates.
+- Backtracking: one node per recursive call. Branch and Bound: one node per state, port choice
+  (`SELECT_PORT`, drawn as a square) and outcome (`CREATE_OUTCOME`, drawn as a diamond).
+- Labels come from `decision` (`'BALL'`/`'EMPTY'`), `coordinate`, `port`, `outcome`, `candidateCount`.
+- Colour comes from the event type: `PRUNE_*` red, `VALID_SOLUTION`, `TERMINAL_CLASS` and
+  `OPTIMAL_PORT_FOUND` green, `UPDATE_INCUMBENT` gold, `BACKTRACK` purple.
+- The mini board reads `stateDelta` keys `cell:<0..24>` with values `UNKNOWN`, `BALL`, `EMPTY`.
+  Every change needs the true previous value in `from`.
+- Branch and Bound may attach `boards` (hypothetical arrangements) to an outcome event.
+- Call `onEvent` only if it was passed: it is omitted for searches too large to visualize.
+- In your tests, record with `createRecorder` and assert `traceProblems(events)` returns `[]`
+  (`shared/trace.js`). It checks parents, `from` values and balanced `ENTER_NODE`/`EXIT_NODE`.
+- A trace stops being recorded after 400,000 events and is marked truncated.
 
 ## For Yash (Phase 3)
 
@@ -97,6 +130,8 @@ Until Rithwik's work is merged into `beam-duel-game`, branch from `beam-duel/rit
 - `scene/board-scene.js`: 3D board. It receives the arrangement only through `reveal()` after a win.
 - `app/main.js`: screen flow. Phase 2 adds the Algorithm Lab beside it.
 - Reverse shots are allowed with a warning.
+- `lab/`: Algorithm Lab at `/beam-duel/lab/`. The game's link passes it the public clues only.
+- `lab/registry.js`: solvers and demonstration scenarios (Rithu: reuse `SCENARIOS`).
 
 ## Run the game
 
@@ -113,12 +148,14 @@ Open http://127.0.0.1:8095/beam-duel/
 Inside `beam-duel/`:
 
 - `npm test`: engine, contracts and rules.
-- `npm run test:ui`: browser check (needs Playwright's Chromium: `npx playwright-core install chromium`).
+- `npm run test:ui`: browser checks for the game, tree viewport and Lab (needs Playwright's Chromium: `npx playwright-core install chromium`).
   Set `SHOTS=docs/screenshots` to refresh the committed screenshots.
 
 ## Pending and limitations
 
-- Event recorder, playback and tree viewport arrive in Phase 2.
+- The Lab has no real solver yet. Its sample traces are hand-written test data and are labelled so.
+- Firing the recommended beam from the Lab belongs to Phase 7.
+- A clicked node shows the board as it was when the node was created.
 - `engine` rejects anything but three distinct cells.
 - The board needs WebGL; there is no 2D fallback yet.
 - A match is lost on page reload.
