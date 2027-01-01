@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEAM DUEL · Every Beam Leaves a Clue</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app/style.css">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="Board">
+    <header>
+      <h1>BEAM DUEL</h1>
+      <p>Every Beam Leaves a Clue.</p>
+    </header>
+    <div id="canvasHost"></div>
+    <div id="views" role="group" aria-label="Camera">
+      <button data-view="reset">Reset view</button>
+      <button data-view="top">Top</button>
+      <button data-view="iso">Isometric</button>
+    </div>
+  </section>
+
+  <aside id="panel">
+    <div id="scores"></div>
+    <h2 id="turn" tabindex="-1">Set up a match</h2>
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <div id="confirmShot" class="box" hidden>
+      <p id="shotText"></p>
+      <button id="fire" class="primary"></button>
+      <button id="cancelShot">Cancel</button>
+    </div>
+
+    <div id="guessBox" class="box" hidden>
+      <p id="guessCount"></p>
+      <div id="cellGrid" role="group" aria-label="Squares, row by row"></div>
+      <button id="submitGuess" class="primary" disabled>Confirm guess</button>
+      <button id="cancelGuess">Cancel</button>
+    </div>
+
+    <div id="resultBox" class="box" hidden>
+      <p id="resultText"></p>
+      <button id="rematch" class="primary">Rematch</button>
+    </div>
+
+    <button id="startGuess" class="wide" hidden>Make a guess</button>
+
+    <section id="portSection" hidden>
+      <h3 id="portHeading">Fire a beam</h3>
+      <div id="portGrid"></div>
+    </section>
+
+    <section id="historySection" hidden>
+      <h3>Shared clues</h3>
+      <ol id="history"></ol>
+    </section>
+
+    <button id="restart" class="wide quiet" hidden>New match</button>
+  </aside>
+</main>
+
+<dialog id="setup" aria-labelledby="setupTitle">
+  <form method="dialog">
+    <h2 id="setupTitle">Two players, one device</h2>
+    <p>Three balls are hidden on a 5 × 5 board. Fire beams, read the clues, then name the three squares.</p>
+    <ul>
+      <li><b>H</b> absorbed · <b>R</b> came back out where it entered</li>
+      <li>A matching number marks where a beam entered and left</li>
+      <li>A wrong guess costs your next turn</li>
+    </ul>
+    <label>Player 1 <input id="name1" maxlength="20" placeholder="Player 1" autocomplete="off"></label>
+    <label>Player 2 <input id="name2" maxlength="20" placeholder="Player 2" autocomplete="off"></label>
+    <button class="primary" value="start">Start match</button>
+  </form>
+</dialog>
+
+<dialog id="notice" aria-labelledby="noticeTitle">
+  <h2 id="noticeTitle"></h2>
+  <p id="noticeText"></p>
+  <button id="noticeOk" class="primary"></button>
+  <button id="noticeCancel">Cancel</button>
+</dialog>
+
+<script type="module" src="app/main.js"></script>
+</body>
+</html>
