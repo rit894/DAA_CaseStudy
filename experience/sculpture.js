@@ -2,7 +2,7 @@ import {garden} from './crystals.js'
 import {bone,opal} from './opal.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {createPanel} from '../gallery/panel.js'
+import {createPanel} from './panel.js'
 
 import {chapters} from './content.js'
 import {mountBoard} from './board.js'
