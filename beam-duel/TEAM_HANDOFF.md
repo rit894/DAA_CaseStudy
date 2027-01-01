@@ -6,8 +6,8 @@
 |---|---|---|
 | 0 Audit | Rithwik | Done |
 | 1A Engine and contracts | Rithwik | Done |
-| 1B Gameplay | Rithwik | In progress |
-| 1C 3D board | Rithwik | Not started |
+| 1B Gameplay | Rithwik | Done |
+| 1C 3D board | Rithwik | Done |
 | 2 Algorithm Lab | Rithwik | Not started |
 | 3–5 Backtracking | Yash | Can start now (solver) |
 | 6–7 Branch and Bound | MNSS | Can start now (solver) |
@@ -91,11 +91,34 @@ Until Rithwik's work is merged into `beam-duel-game`, branch from `beam-duel/rit
 
 2300 arrangements, 46,000 simulations, 2292 distinct signatures, 8 equivalent pairs, beams reversible.
 
+## Game modules
+
+- `game/match.js`: `createMatch` and `createSeries`; all rules, no DOM. `state()` never contains the hidden board.
+- `scene/board-scene.js`: 3D board. It receives the arrangement only through `reveal()` after a win.
+- `app/main.js`: screen flow. Phase 2 adds the Algorithm Lab beside it.
+- Reverse shots are allowed with a warning.
+
+## Run the game
+
+From the repository root (not `beam-duel/`):
+
+```
+python -m http.server 8095 --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:8095/beam-duel/
+
 ## Test commands
 
-`npm test` inside `beam-duel/`.
+Inside `beam-duel/`:
+
+- `npm test`: engine, contracts and rules.
+- `npm run test:ui`: browser check (needs Playwright's Chromium: `npx playwright-core install chromium`).
+  Set `SHOTS=docs/screenshots` to refresh the committed screenshots.
 
 ## Pending and limitations
 
 - Event recorder, playback and tree viewport arrive in Phase 2.
 - `engine` rejects anything but three distinct cells.
+- The board needs WebGL; there is no 2D fallback yet.
+- A match is lost on page reload.
