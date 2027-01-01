@@ -11,12 +11,22 @@ for(const width of [850,390]){
  p.on('console',m=>{if(m.type()==='error'){console.log(m.text());errors.push(m.text())}})
  await p.goto('http://127.0.0.1:8094/experience/')
  await p.waitForSelector('#still',{state:'hidden',timeout:8000})
- async function snap(t){
+ async function snap(t,canvasOnly=false){
    await p.evaluate(t=>scrollTo(0,t*(document.documentElement.scrollHeight-innerHeight)/30),t)
-   await p.waitForTimeout(280)
+   await p.waitForFunction(t=>Math.abs(Number(document.querySelector('#fill').style.transform.match(/[(](.*)[)]/)[1])*30-t)<.01,t)
+   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+   if(canvasOnly)return p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(document.querySelector('canvas').toDataURL()))))
    return p.screenshot({path:'node_modules/ref'+width+'-'+t+'.png'})
  }
  for(const t of [0,2,3.5,4,4.5,5,5.25,5.65,7,8,9.8,11.9,13.7,15.5,17.4])await snap(t)
+ for(const at of [19.79,20.28,20.52,20.74,21.43,22.25,23.4]){
+   const still=await snap(at,true)
+   await snap(at+.31)
+   assert.ok(still.length>16000 && still===await snap(at,true),'Canvas mismatch at '+at)
+ }
+ const descent=await snap(18.55)
+ await snap(20.75)
+ assert.ok(descent.equals(await snap(18.55)),'Descent changed on reverse')
  const midpoint=await snap(5)
  await snap(3.5)
  assert.ok(midpoint.equals(await snap(5)),'Reversed frame does not match')

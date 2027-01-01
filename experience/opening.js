@@ -1,4 +1,5 @@
-import {descent,hub,chamberZ} from './descent.js'
+import {crossing,pendantPose} from './crossing.js'
+import {descent,drop,depth} from './descent.js'
 import {chamber} from './chamber.js'
 import {controls} from './controls.js'
 import {buildGallery,chapters} from './sculpture.js'
@@ -118,9 +119,10 @@ async function start(){
  scene.add(dust)
  const passage=createPassage(scene,time)
  const galleryScene=new T.Scene()
- const {panels,render:gallery}=buildGallery(galleryScene)
+ const {panels,render:gallery,socket}=buildGallery(galleryScene)
  let hovered=-1
- const descend=descent(renderer)
+ const descend=descent(renderer,socket)
+ const pool=crossing(renderer)
  const room=chamber(renderer,$("console"))
  const compose=compositor(renderer,[scene,galleryScene])
  // Prepare all three cards while the opening is onscreen. Otherwise the first
@@ -167,6 +169,7 @@ async function start(){
  const progress=()=>T.MathUtils.clamp(scrollY/range*duration,0,duration)
  const next=t=>cuts.find(n=>n>t+.015)??0
  const opening=$('heading').innerHTML
+ if(location.hash==='#descent')scrollTo(0,range*17.4/duration)
  let playback=null,travel=progress(),follow=travel
  const setText=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
  const step=T.MathUtils.smoothstep
@@ -279,16 +282,15 @@ async function start(){
    $('help').style.opacity=home*(1-step(t,0,.68))
    document.querySelector('.brand').style.opacity=1-step(t,4.78,5.1)+step(t,5.52,5.93)
    $('description').style.opacity=step(t,5.3,5.65)*(1-step(Math.abs(sample(galleryTrack,t)-Math.round(sample(galleryTrack,t))),.1,.35))
-   if((travel>=20.45&&travel<20.6)||(travel>=25.8&&travel<=27.9))renderer.clear(true,true,true)
+   pool.begin(travel)
+   if(travel>=25.8&&travel<=27.9)renderer.clear(true,true,true)
    else compose(t,camera,id=>{
      camera.position.set(0,0,8)
      if(id===2){
-       camera.position.z=Math.max(8.4,2.88+5.87/camera.aspect)
-       const approach=step(t,17.4,19.3)
-       camera.position.z+=1.45*approach
-       const advance=(hub(t)-hub(17.4))*camera.position.z/9.85
-       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw*(1-approach),sample(liftKeys,t),hovered,advance,
-         (hub(t)+2.1)*camera.position.z*Math.tan(17.5*Math.PI/180)/(chamberZ(t,camera.aspect)*Math.tan(20*Math.PI/180)))
+       camera.position.z=depth(t,camera.aspect)
+       const approach=step(t,17.3,19.35)
+       gallery(sample(galleryTrack,t),camera,t,solo,spin,yaw*(1-approach),sample(liftKeys,t),hovered,drop(t,camera.aspect))
+       descend(t,camera)
        return
      }
      const big=id===1
@@ -297,14 +299,16 @@ async function start(){
      passage(t,canvas.height,!big)
      const angle=sample(big?largeTurn:smallTurn,t)
      const scale=big?Math.min(1.68,1.48*camera.aspect):.59-.155*step(t,0,3.75)
-     rig.position.y=pendant?.55-7*(1-step(travel,19.4,23.15))+6*step(travel,23.85,25.4):-.19
-     rig.scale.setScalar(pendant?.32*Math.min(1,camera.aspect*1.7):scale*(travel>27.9?reveal:1))
-     rig.rotation.y=angle+(pendant?(1-step(travel,20.6,23.15))*Math.PI*2:travel>27.9?(1-reveal)*Math.PI*2:0)+(offset+yaw)*(1-step(t,2,3.6))
-     rig.rotation.x=big?-.065:pitch
+     const pose=pendant?pendantPose(travel,camera.aspect):null
+     rig.position.y=pose?pose.y:-.19
+     rig.scale.setScalar(pose?pose.scale:scale*(travel>27.9?reveal:1))
+     rig.rotation.y=pose?pose.angle:angle+(travel>27.9?(1-reveal)*Math.PI*2:0)+(offset+yaw)*(1-step(t,2,3.6))
+     rig.rotation.x=pose?0:big?-.065:pitch
      monogram.rotation.y=Math.cos(rig.rotation.y)<0?Math.PI:0
      rails(big||pendant?1:.16*t,angle)
    })
-   descend(travel)
+   if(pendant)descend(travel,null)
+   pool.finish(travel)
    room(travel<23.4?0:travel-6,paused)
  }
  let restoreUI=null

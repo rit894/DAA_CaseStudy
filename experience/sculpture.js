@@ -90,15 +90,17 @@ export function buildGallery(scene){
       }`
   }))
   root.add(dust)
-  const render=(orbit,camera,time,solo,drag,pointer,lift,hovered,advance=0,socketY)=>{
+  const render=(orbit,camera,time,solo,drag,pointer,lift,hovered,advance=0)=>{
     const span=2*camera.position.z*Math.tan(camera.fov*Math.PI/360)
     const faceHeight=span*(1-radius/camera.position.z)
     const portrait=T.MathUtils.smoothstep(1-camera.aspect,.08,.52)
     root.position.y=first+orbit*pitch-lift*faceHeight+advance
-    // Align the bottom vertebra with the socket in the second camera's projection.
-    const anchor=socketY+31*.426-root.position.y
-    const seat=T.MathUtils.smoothstep(time,17.4,18.12)
-    sculpture.position.y=crystals.position.y=dust.position.y=T.MathUtils.lerp(portrait*1.4,anchor,seat)
+    sculpture.position.y=crystals.position.y=dust.position.y=portrait*1.4
+    socket.position.y=portrait*1.4-31*.426-2.08
+    // Keep the final panel in the foreground until the socket comes into view.
+    const release=T.MathUtils.smootherstep(time,17.86,18.75)
+    spiral.position.y=-advance*(1-release)*.78
+    spiral.rotation.x=-.12*Math.sin(Math.PI*release)
     camera.position.x=pointer*.22
     const yaw=-spacing*orbit
     sculpture.rotation.y=.6+yaw*.48+drag+.038*Math.sin(time*.43)
@@ -117,5 +119,8 @@ export function buildGallery(scene){
       update({time,focus:Math.max(0,Math.cos(a)),hover:i===hovered?1:0})
     })
   }
-  return {panels,render}
+  // The socket and the final vertebra share one transform throughout the descent.
+  const socket=new T.Group()
+  root.add(socket)
+  return {panels,render,socket}
 }
