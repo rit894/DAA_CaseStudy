@@ -88,17 +88,14 @@ Rules the player and tree rely on (`shared/player.js`, `shared/tree-model.js`):
   (`shared/trace.js`). It checks parents, `from` values and balanced `ENTER_NODE`/`EXIT_NODE`.
 - A trace stops being recorded after 400,000 events and is marked truncated.
 
-## For Yash (Phase 3)
+## For Yash (Phases 4–5)
 
-- Put code in `beam-duel/backtracking/`.
-- The partial simulator can reuse `portEntry`, `portAt` and the turn helpers. The engine treats every
-  cell not in the board as empty, so it must **not** be used on partial boards.
-- Compare results with `tests/fixtures/candidates.js`.
-- Expected: no clues 2300; demo clues (T2→L1, L3→B2) 45.
-- With only rules 1 and 2 and no clues, the search tree has 30,499 nodes.
-- Statistics keys: `recursiveCalls, visitedNodes, ballDecisions, emptyDecisions, prunedTooMany,
-  prunedInsufficient, prunedContradiction, backtracks, completedArrangements, validCandidates,
-  maxDepth, beamSimulations, computeMs`.
+- The Phase 3 solver is in `backtracking/solver.js` and runs in the Lab. Build on it and the shared Lab.
+- `simulatePartial` repeats the engine's traversal with an `UNKNOWN` state. If a beam rule changes,
+  change both; `tests/backtracking-proof.test.js` compares them.
+- `UNRESOLVED` is sound but not complete: it does not use the ball count, so some clues are rejected later than possible.
+- Not done yet: highlighting the recursive-call lines (13, 16), faster travel through large traces,
+  and timing the solver separately from event recording.
 
 ## For MNSS (Phase 6)
 
