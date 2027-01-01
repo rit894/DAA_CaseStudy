@@ -1,0 +1,124 @@
+# Beam Duel team handoff
+
+## Ownership
+
+| Phase | Owner | Status |
+|---|---|---|
+| 0 Audit | Rithwik | Done |
+| 1A Engine and contracts | Rithwik | Done |
+| 1B Gameplay | Rithwik | Done |
+| 1C 3D board | Rithwik | Done |
+| 2 Algorithm Lab | Rithwik | Not started |
+| 3–5 Backtracking | Yash | Can start now (solver) |
+| 6–7 Branch and Bound | MNSS | Can start now (solver) |
+| 8–9 Metrics and integration | Rithu | Waiting for solvers |
+
+## Get started
+
+```
+git fetch origin
+git switch -c beam-duel/<yourname> origin/beam-duel/rithwik
+npm ci
+cd beam-duel
+npm test
+```
+
+Use your own Git identity. Open pull requests into `beam-duel-game`. Never into `main`.
+Until Rithwik's work is merged into `beam-duel-game`, branch from `beam-duel/rithwik` as above.
+
+## Shared representations
+
+| Item | Form |
+|---|---|
+| Cell | `0..24 = (row-1)*5 + (column-1)`, rows downward, columns rightward |
+| Board | ascending array of 3 distinct cells |
+| Ports | `T1..T5, R1..R5, B1..B5, L1..L5` (this order) |
+| Outcome | `{type:'HIT'}`, `{type:'REFLECTION'}`, `{type:'EXIT', port}` |
+| Outcome key | `'HIT'`, `'REFLECTION'`, `'EXIT:B3'` |
+| Clue | `{port, outcome: key}` from `makeClue` |
+| Signature | 20 outcome keys in port order |
+
+## Engine API (`engine/index.js`)
+
+- `cellIndex(row, col)`, `cellCoord(cell)`, `createBoard(cells)`, `generateBoard(rng)`, `allBoards()`
+- `portEntry(port)` → `{row, col, dir}`, `portAt(row, col)`, `UP DOWN LEFT RIGHT`
+- `simulateBeam(board, port)` → outcome; `simulateBeamDetailed` → also `path`, `deflections`, `absorbedAt`
+- `turnLeft`, `turnRight`, `reverse`, `outcomeKey`, `parseOutcome`
+- `getSignature`, `signatureKey`, `areEquivalent`, `groupBySignature`, `makeClue`, `matchesClues`
+
+## Solver contracts (`shared/contracts.js`)
+
+- `solveBacktracking(clues, {onEvent})` → `{candidates, statistics, complete}`
+- `findBestShot(candidates, {usedPorts, onEvent, onProgress, budgetMs})` → `{port, lowerBound, upperBound, status, statistics}`
+- Solvers are pure: no DOM, no rendering, no access to the hidden board.
+- Emit events through `onEvent(event)`. Check them with `eventProblems(event)` in tests.
+- `eventId` and `nodeId` are integers counting from 0; the root's `parentId` is `null`.
+- `stateDelta` must be reversible (record both the old and new value), so playback can step back.
+- Cancel a worker-run search by terminating the worker.
+
+## For Yash (Phase 3)
+
+- Put code in `beam-duel/backtracking/`.
+- The partial simulator can reuse `portEntry`, `portAt` and the turn helpers. The engine treats every
+  cell not in the board as empty, so it must **not** be used on partial boards.
+- Compare results with `tests/fixtures/candidates.js`.
+- Expected: no clues 2300; demo clues (T2→L1, L3→B2) 45.
+- With only rules 1 and 2 and no clues, the search tree has 30,499 nodes.
+- Statistics keys: `recursiveCalls, visitedNodes, ballDecisions, emptyDecisions, prunedTooMany,
+  prunedInsufficient, prunedContradiction, backtracks, completedArrangements, validCandidates,
+  maxDepth, beamSimulations, computeMs`.
+
+## For MNSS (Phase 6)
+
+- Put code in `beam-duel/bnb/`.
+- Start with `bruteForceCandidates(DEMO_CLUES)` from the fixture; swap in Yash's output later.
+- Group by class with `groupBySignature`.
+- Expected on the demo: 45 arrangements, 45 classes, optimal worst case 4,
+  optimal ports `T4 R1 R2 R3 R4 B3 B5`. These come from an independent Phase 0 check;
+  add your own regression test and derive the answer from your solver.
+- Compute `ceil(log_M(k))` with an integer loop, not floating-point logs.
+- Statistics keys: `statesEvaluated, uniqueStates, repeatedStates, decisionNodes, outcomeNodes,
+  partitions, lowerBounds, upperBounds, prunedByBound, worstCaseCutoffs, terminalStates,
+  incumbentUpdates, maxDepth, computeMs`.
+
+## For Rithu (Phase 8)
+
+- Read `statistics` from both results; do not recompute solver counters in the dashboard.
+- Demo scenarios: the fixture clues above; equivalent pair `(1,1)(1,3)(5,3)` and `(1,3)(5,1)(5,3)`.
+- The demo arrangement `(1,5)(3,3)(5,1)` is not one of the 45 demo-clue candidates. Present separately.
+
+## Verified facts
+
+2300 arrangements, 46,000 simulations, 2292 distinct signatures, 8 equivalent pairs, beams reversible.
+
+## Game modules
+
+- `game/match.js`: `createMatch` and `createSeries`; all rules, no DOM. `state()` never contains the hidden board.
+- `scene/board-scene.js`: 3D board. It receives the arrangement only through `reveal()` after a win.
+- `app/main.js`: screen flow. Phase 2 adds the Algorithm Lab beside it.
+- Reverse shots are allowed with a warning.
+
+## Run the game
+
+From the repository root (not `beam-duel/`):
+
+```
+python -m http.server 8095 --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:8095/beam-duel/
+
+## Test commands
+
+Inside `beam-duel/`:
+
+- `npm test`: engine, contracts and rules.
+- `npm run test:ui`: browser check (needs Playwright's Chromium: `npx playwright-core install chromium`).
+  Set `SHOTS=docs/screenshots` to refresh the committed screenshots.
+
+## Pending and limitations
+
+- Event recorder, playback and tree viewport arrive in Phase 2.
+- `engine` rejects anything but three distinct cells.
+- The board needs WebGL; there is no 2D fallback yet.
+- A match is lost on page reload.
