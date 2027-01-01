@@ -10,9 +10,10 @@
 | 1C 3D board | Rithwik | Done |
 | 2A–2B Events, playback, tree | Rithwik | Done |
 | 2C–2D Lab interface | Rithwik | Done |
-| 3–5 Backtracking | Yash | Phase 3 solver integrated here, phases 4–5 pending |
-| 6–7 Branch and Bound | MNSS | Can start now (solver) |
-| 8–9 Metrics and integration | Rithu | Waiting for solvers |
+| 3 Backtracking solver | Yash | Done, in `beam-duel-game` |
+| 4–5 Backtracking tree and playback | Yash | In the Lab (integration branch, awaiting review) |
+| 6–7 Branch and Bound | MNSS | Solver and Lab view on the integration branch, awaiting review |
+| 8–9 Metrics and integration | Rithu | Can start |
 
 ## Get started
 
@@ -25,7 +26,7 @@ npm test
 ```
 
 Use your own Git identity. Open pull requests into `beam-duel-game`. Never into `main`.
-Phases 1 and 2 are merged into `beam-duel-game`. For Phase 3 before integration, use `origin/beam-duel/rithwik-phase3`.
+Phases 1–3 are merged into `beam-duel-game`. Phases 4–7 are on `beam-duel/integration-fixes` until reviewed.
 
 ## Shared representations
 
@@ -88,29 +89,24 @@ Rules the player and tree rely on (`shared/player.js`, `shared/tree-model.js`):
   (`shared/trace.js`). It checks parents, `from` values and balanced `ENTER_NODE`/`EXIT_NODE`.
 - A trace stops being recorded after 400,000 events and is marked truncated.
 
-## For Yash (Phases 4–5)
+## One Lab, two algorithms
 
-- The Phase 3 solver is in `backtracking/solver.js` and runs in the Lab. Build on it and the shared Lab.
-- `simulatePartial` repeats the engine's traversal with an `UNKNOWN` state. If a beam rule changes,
-  change both; `tests/backtracking-proof.test.js` compares them.
-- `UNRESOLVED` is sound but not complete: it does not use the ball count, so some clues are rejected later than possible.
-- Not done yet: highlighting the recursive-call lines (13, 16), faster travel through large traces,
-  and timing the solver separately from event recording.
+`lab/` is the interface for both. `backtracking/viewer.html` and `bnb/viewer.html` are kept for reference.
 
-## For MNSS (Phase 6)
-
-- Put code in `beam-duel/bnb/`.
-- Start with `bruteForceCandidates(DEMO_CLUES)` from the fixture; swap in Yash's output later.
-- Group by class with `groupBySignature`.
-- Expected on the demo: 45 arrangements, 45 classes, optimal worst case 4,
-  optimal ports `T4 R1 R2 R3 R4 B3 B5`. These come from an independent Phase 0 check;
-  add your own regression test and derive the answer from your solver.
-- Compute `ceil(log_M(k))` with an integer loop, not floating-point logs.
-- Statistics keys: `statesEvaluated, uniqueStates, repeatedStates, decisionNodes, outcomeNodes,
-  partitions, lowerBounds, upperBounds, prunedByBound, worstCaseCutoffs, terminalStates,
-  incumbentUpdates, maxDepth, computeMs`.
+- Backtracking: `backtracking/solver.js`. `RECURSIVE_CALL` events carry pseudocode lines 13 and 16.
+- Branch and Bound: `lab/pipeline.js` runs Backtracking, then `bnb/solver.js` on its candidates.
+  Up to 50 candidates it records a tree; above 50 it reports counters only. Budget: 20 s.
+- Bounds in events are proven (`lowerBound == upperBound` means exact). `cutoff` is the cost to beat.
+- Statuses: `OPTIMAL`, `INCOMPLETE` (best so far), `SOLVED` (one class), `INCONSISTENT` (no arrangement).
+- Demonstration match: tick the box at setup, then open the Lab from the game. The Lab proposes a port
+  (`game/assist.js`, BroadcastChannel, public clues only) and the player confirms it in the game.
+- Not done: the Backtracking viewer rebuilds its whole tree on every step, so it is slow on large traces.
 
 ## For Rithu (Phase 8)
+
+- `runInWorker(...)` resolves to `{trace, result, computeMs, recordMs}`. Pass `measure: true` in the job:
+  `computeMs` is then a second, unrecorded run and `recordMs` the recorded one. The Lab also times tree preparation.
+- `recommendShot` adds `candidateCount, signatureCount, candidateMs, candidateRecursiveCalls, detail`.
 
 - Read `statistics` from both results; do not recompute solver counters in the dashboard.
 - Demo scenarios: the fixture clues above; equivalent pair `(1,1)(1,3)(5,3)` and `(1,3)(5,1)(5,3)`.
@@ -149,8 +145,7 @@ Inside `beam-duel/`:
 
 ## Pending and limitations
 
-- Backtracking runs on public clues. Select Main demonstration and Run for 45 candidates. Load sample trace still uses hand-written data. Branch and Bound is pending.
-- Firing the recommended beam from the Lab belongs to Phase 7.
+- Load sample trace shows hand-written test data and is labelled as such. Run always executes the solver.
 - A clicked node shows the board as it was when the node was created.
 - `engine` rejects anything but three distinct cells.
 - The board needs WebGL; there is no 2D fallback yet.
