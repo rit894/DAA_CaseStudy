@@ -14,7 +14,7 @@ const KIND_FROM = { SELECT_PORT: 'decision', SKIP_UNINFORMATIVE_PORT: 'decision'
 // What a node is comes from the event that created it. Later events may mention another
 // port or square (a clue being checked, the next cell being tried) without renaming it.
 const IDENTITY_FIELDS = ['decision', 'coordinate', 'port', 'outcome']
-const PROGRESS_FIELDS = ['candidateCount', 'signatureCount', 'lowerBound', 'upperBound', 'incumbent', 'pruningReason', 'boards']
+const PROGRESS_FIELDS = ['candidateCount', 'signatureCount', 'lowerBound', 'upperBound', 'incumbent', 'cutoff', 'pruningReason', 'boards']
 
 export function buildTree(events) {
   const nodes = new Map()
@@ -46,6 +46,14 @@ export function buildTree(events) {
       if (next === 'success')
         for (let n = node; n && !n.hasSuccess; n = n.parent) n.hasSuccess = true
     }
+    // The route from the root to each real solution, for highlighting.
+    if (event.eventType === 'VALID_SOLUTION')
+      for (let n = node; n && n.solutionAt === undefined; n = n.parent) n.solutionAt = index
+    // The optimiser names the winning port on the state's event; mark that port's node.
+    if (event.eventType === 'OPTIMAL_PORT_FOUND') {
+      const best = node.children.find(child => child.data.port === event.port)
+      if (best) best.optimalAt = index
+    }
     if (event.eventType === 'UPDATE_INCUMBENT') {
       const key = node.parent?.id ?? null
       const previous = incumbentOf.get(key)
@@ -67,6 +75,9 @@ export const statusAt = (node, position) =>
   node.first >= position ? 'unexplored' : valueAt(node.status, position, 'open')
 
 export const incumbentAt = (node, position) => valueAt(node.incumbent, position, false)
+
+export const onSolutionPath = (node, position) => node.solutionAt !== undefined && node.solutionAt < position
+export const isOptimalAt = (node, position) => node.optimalAt !== undefined && node.optimalAt < position
 
 // What was known about a node after "position" events. Identity is fixed at creation;
 // counts, bounds and reasons must not appear before the events that established them.

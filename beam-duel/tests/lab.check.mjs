@@ -59,7 +59,7 @@ try {
   await page.selectOption('#scenario', 'demo')
   await page.click('#run')
   await page.waitForFunction(() => document.querySelector('#result').textContent.includes('45 candidate arrangements'))
-  assert.equal(await page.locator('#timeline').getAttribute('max'), '12191')
+  assert.equal(await page.locator('#timeline').getAttribute('max'), '13897')
 
   // Clues can be added, replaced and removed.
   await page.selectOption('#cluePort', 'B3')
@@ -152,7 +152,6 @@ try {
 
   // Branch and Bound sample: outcome nodes carry hypothetical boards.
   await page.click('#solve-branch-and-bound')
-  assert.match(await text('banner'), /not integrated yet \(MNSS/)
   await page.click('#sample')
   await page.waitForFunction(() => Number(document.querySelector('#timeline').max) > 0)
   await page.selectOption('#jumpKind', 'partition')
@@ -197,43 +196,115 @@ try {
   assert.match(await game.locator('#labLink').getAttribute('href'), /^lab\/#clues=T3:/)
   await game.close()
 
-  // With solvers switched on (stand-ins, for this page only) the real route runs, and a
-  // Branch and Bound search over more than 50 candidates records no tree.
-  const wired = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-  wired.on('pageerror', e => errors.push(String(e)))
-  await wired.route('**/lab/registry.js', async route => {
-    const response = await route.fetch()
-    const body = (await response.text())
-      .replaceAll('ready: false', 'ready: true')
-      .replace("url('../backtracking/solver.js')", "url('../tests/fixtures/lab-solvers.js')")
-      .replace("url('../bnb/solver.js')", "url('../tests/fixtures/lab-solvers.js')")
-    await route.fulfill({ response, body })
-  })
-  await wired.goto(site.url + 'beam-duel/lab/')
-  await wired.waitForSelector('#pseudocode li')
-  const done = () => wired.waitForFunction(() => document.querySelector('#statistics').textContent.includes('Computation'))
-  const stats = () => wired.locator('#statistics').innerText()
-
-  await wired.selectOption('#scenario', 'demo')
-  await wired.click('#solve-branch-and-bound')
+  // The real Branch and Bound route: candidates come from Backtracking.
+  const lab = await open({ viewport: { width: 1366, height: 768 } })
+  const done = () => lab.waitForFunction(() => document.querySelector('#statistics').textContent.includes('Computation'))
+  const result = () => lab.locator('#result').innerText()
+  const jumpTo = async kind => {
+    await lab.click('#restart')
+    await lab.selectOption('#jumpKind', kind)
+    await lab.click('#jumpNext')
+  }
+  await lab.selectOption('#scenario', 'demo')
+  await lab.click('#solve-branch-and-bound')
   await done()
-  assert.match(await stats(), /final received\s*45/)
-  assert.match(await stats(), /final traced\s*true/)
-  assert.ok(Number(await wired.locator('#timeline').getAttribute('max')) > 0)
+  assert.match(await result(), /45 candidates from Backtracking/)
+  assert.match(await result(), /45 signature classes/)
+  assert.match(await result(), /exact worst case 4 · OPTIMAL/)
+  assert.match(await result(), /Recommended shot (T4|R1|R2|R3|R4|B3|B5) /)
+  assert.match(await result(), /No match is linked/)
+  assert.equal(await lab.locator('#fireRecommended').count(), 0)
+  await jumpTo('partition')
+  assert.match(await lab.locator('#constraints').innerText(), /Partitioned 45 classes/)
+  assert.match(await lab.locator('#boardTitle').textContent(), /Candidate arrangement/)
+  assert.match(await lab.locator('#boardIndex').innerText(), /of 45/)
+  assert.equal(await lab.locator('#miniBoard div.ball').count(), 3)
+  await jumpTo('prune')
+  assert.match(await lab.locator('#details').innerText(), /Pruned[\s\S]*Lower bound/)
+  assert.doesNotMatch(await lab.locator('#details').innerText(), /Upper bound/)
+  await jumpTo('solution')
+  await lab.click('#finish')
+  await lab.click('#compare')
+  await lab.waitForFunction(() => /Optimal first beams \(worst case 4\): T4, R1, R2, R3, R4, B3, B5\./.test(document.querySelector('#result').textContent))
+  await lab.click('[data-tree="fit"]')
+  await lab.screenshot({ path: shots + 'lab-bnb-real.png' })
 
-  await wired.selectOption('#scenario', 'none')
-  await wired.click('#run')
+  await lab.selectOption('#scenario', 'impossible')
+  await lab.click('#run')
   await done()
-  assert.match(await stats(), /final received\s*2300/)
-  assert.match(await stats(), /final traced\s*false/)
-  assert.match(await wired.locator('#banner').innerText(), /^$|performance/i)
-  assert.match(await wired.locator('#empty').innerText(), /No tree was recorded/)
+  assert.match(await result(), /Inconsistent clues/)
+  assert.doesNotMatch(await result(), /SOLVED|Recommended/)
 
-  await wired.selectOption('#scenario', 'demo')
-  await wired.click('#solve-backtracking')
+  await lab.selectOption('#scenario', 'none')
+  await lab.click('#run')
+  await lab.waitForFunction(() => /statesEvaluated/.test(document.querySelector('#banner').textContent))
+  await lab.click('#cancel')
+  assert.equal(await lab.locator('#banner').innerText(), 'Search cancelled.')
+
+  await lab.selectOption('#scenario', 'demo')
+  await lab.click('#solve-backtracking')
   await done()
-  assert.match(await wired.locator('#result').innerText(), /45 candidate arrangements/)
-  await wired.close()
+  assert.match(await result(), /45 candidate arrangements/)
+  // Both recursive calls are highlighted, and computation is timed apart from recording.
+  for (const line of [13, 16]) {
+    let found = false
+    await lab.click('#restart')
+    for (let i = 0; i < 400 && !found; i++) {
+      await lab.click('#forward')
+      found = await lab.evaluate(n => [...document.querySelectorAll('#pseudocode li')].findIndex(li => li.className === 'current') === n - 1, line)
+    }
+    assert.ok(found, `pseudocode line ${line} never highlighted`)
+  }
+  assert.match(await lab.locator('#statistics').innerText(), /Computation \+ recording/)
+  await lab.close()
+
+  // A demonstration match: the recommendation is offered in the game and fired only on confirmation.
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })
+  const match = await context.newPage()
+  match.on('pageerror', e => errors.push(String(e)))
+  await match.goto(site.url + 'beam-duel/')
+  await match.check('#demoAssist')
+  await match.click('#setup button')
+  for (const port of ['T2', 'L3']) {
+    await match.click(`[data-port="${port}"]`)
+    await match.click('#fire')
+  }
+  const openLab = async () => {
+    const [tab] = await Promise.all([context.waitForEvent('page'), match.click('#labLink')])
+    tab.on('pageerror', e => errors.push(String(e)))
+    await tab.waitForSelector('#pseudocode li')
+    await tab.click('#solve-branch-and-bound')
+    await tab.waitForSelector('#fireRecommended:not([disabled])', { timeout: 60000 })
+    return tab
+  }
+  let tab = await openLab()
+  const port = (await tab.locator('#fireRecommended').innerText()).split(' ').pop()
+  assert.equal(await match.locator('#history li').count(), 2)
+  const closed = tab.waitForEvent('close')
+  await tab.click('#fireRecommended')
+  await closed
+  await match.waitForSelector('#confirmShot:not([hidden])')
+  assert.match(await match.locator('#shotText').innerText(), new RegExp(`recommends ${port}\\.`))
+  assert.equal(await match.locator('#history li').count(), 2, 'fired without confirmation')
+  assert.equal(await match.evaluate(() => window.beamDuel.ballCount()), 0)
+  await match.click('#fire')
+  assert.equal(await match.locator('#history li').count(), 3)
+  assert.match(await match.locator('#history li').nth(2).innerText(), new RegExp(`^${port} `))
+
+  // Once the match moves on, an open recommendation is no longer accepted.
+  tab = await openLab()
+  await match.click('#portGrid button:not([disabled])')
+  await match.click('#fire')
+  await tab.waitForSelector('#fireRecommended[disabled]')
+  assert.match(await tab.locator('#assistNote').innerText(), /not for the current position/)
+  await context.close()
+
+  // Without the demonstration option the game offers the Lab no way back in.
+  const plain = await browser.newPage({ reducedMotion: 'reduce' })
+  await plain.goto(site.url + 'beam-duel/')
+  await plain.click('#setup button')
+  assert.doesNotMatch(await plain.locator('#labLink').getAttribute('href'), /match=/)
+  await plain.close()
 
   assert.deepEqual(errors, [])
   console.log('algorithm lab passed')

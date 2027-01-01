@@ -1,10 +1,11 @@
 // Algorithm Lab screen. Solvers run in a worker; this file only shows what they recorded.
-import { PORTS, CELL_COUNT, allBoards, cellLabel } from '../engine/board.js'
-import { makeClue, matchesClues } from '../engine/signature.js'
+import { PORTS, CELL_COUNT, cellLabel } from '../engine/board.js'
+import { makeClue } from '../engine/signature.js'
+import { ASSIST_CHANNEL, clueKey } from '../game/assist.js'
 import { ALGORITHM } from '../shared/contracts.js'
 import { runInWorker, CancelledError } from '../shared/runner.js'
 import { createPlayer, SPEEDS, CATEGORIES } from '../shared/player.js'
-import { buildTree, statusAt, dataAt, pathTo, FILTERS } from '../shared/tree-model.js'
+import { buildTree, statusAt, dataAt, pathTo, isOptimalAt, FILTERS } from '../shared/tree-model.js'
 import { createTreeView, nodeLabel, STATUS_STYLE } from '../shared/tree-view.js'
 import { ALGORITHMS, SCENARIOS, DETAIL_LIMIT } from './registry.js'
 
@@ -25,6 +26,15 @@ let summary = null
 let inspected = null
 let boardIndex = 0
 let playedMs = 0
+let prepareMs = 0
+let comparison = null // every first beam's worst case, when asked for
+const BUDGET_MS = 20000
+
+// A Lab opened from a demonstration match may propose a beam to that match.
+const matchId = new URLSearchParams(location.hash.slice(1)).get('match')
+const channel = new BroadcastChannel(ASSIST_CHANNEL)
+let game = null // the match's latest public state
+let assistNote = ''
 let playingSince = null
 
 const view = createTreeView($('tree'), {
@@ -74,17 +84,13 @@ function renderClues() {
 function clearTrace() {
   run?.cancel()
   player?.pause()
-  player = tree = summary = inspected = null
+  player = tree = summary = inspected = comparison = null
+  assistNote = ''
   view.setTree(null)
   playedMs = 0
   playingSince = null
   banner('')
   render()
-}
-
-function candidatesFor(list) {
-  // Until the Backtracking solver is ready, a reference filter supplies the candidates.
-  return allBoards().filter(board => matchesClues(board, list))
 }
 
 async function start({ sample = false } = {}) {
@@ -96,33 +102,26 @@ async function start({ sample = false } = {}) {
   }
   const isBnb = chosen.id === ALGORITHM.BRANCH_AND_BOUND
   const target = sample ? chosen.sample : chosen
-  let args = [clues]
-  let detail = true
-  let options = {}
-  if (isBnb) {
-    const candidates = sample ? [] : candidatesFor(clues)
-    detail = candidates.length <= DETAIL_LIMIT
-    args = [candidates]
-    options = { usedPorts: clues.map(c => c.port) }
-  }
+  const args = isBnb && sample ? [[]] : [clues]
+  const options = isBnb ? { usedPorts: clues.map(c => c.port), budgetMs: BUDGET_MS } : {}
 
   const job = runInWorker(
-    { moduleUrl: target.moduleUrl, exportName: target.exportName, args, options, collectEvents: detail },
+    { moduleUrl: target.moduleUrl, exportName: target.exportName, args, options, measure: !sample },
     {
       algorithm: chosen.id,
       onProgress: p => banner('Searching… ' + Object.entries(p).map(([k, v]) => `${k}: ${v}`).join(' · '))
     })
   run = job
   render()
-  banner(detail ? 'Searching…' : `More than ${DETAIL_LIMIT} candidates: performance mode, no tree.`)
+  banner('Searching…')
   try {
-    const { trace, result, computeMs } = await job.done
+    const { trace, result, computeMs, recordMs } = await job.done
     if (run !== job) return
     run = null
-    summary = { result, computeMs, sample, trace }
+    summary = { result, computeMs, recordMs, sample, trace }
     load(trace)
     banner(sample ? ''
-      : !detail ? `More than ${DETAIL_LIMIT} candidates: performance mode, no tree.`
+      : result.detail === false ? `More than ${DETAIL_LIMIT} candidates: performance mode, no tree.`
       : trace.truncated ? `Trace truncated: ${trace.dropped} later events were not recorded.` : '')
   } catch (error) {
     if (run !== job) return
@@ -133,13 +132,16 @@ async function start({ sample = false } = {}) {
 }
 
 function load(trace) {
+  prepareMs = 0
   if (!trace.events.length) return
+  const started = performance.now()
   player = createPlayer(trace.events)
   player.setSpeed(Number($('speed').value))
   tree = buildTree(trace.events)
   view.setTree(tree)
   view.setFilter($('filter').value)
   view.setFollow($('follow').checked)
+  prepareMs = performance.now() - started
   player.subscribe(onStep)
   onStep()
 }
@@ -186,6 +188,7 @@ function renderInspector() {
   // A clicked node shows the state it was created with, without moving playback.
   const vars = !player ? new Map() : inspected ? player.snapshot(inspected.first + 1).vars : player.vars
   const d = node && dataAt(node, summary.trace.events, player.position)
+  $('boardTitle').textContent = d?.boards ? 'Candidate arrangement' : 'Hypothetical board'
   renderBoard(d, vars)
   $('inspecting').textContent = !node ? 'Nothing selected.' : inspected ? 'Selected node' : 'Current node'
   if (!node) {
@@ -193,7 +196,8 @@ function renderInspector() {
     $('constraints').replaceChildren()
     return
   }
-  const status = statusAt(node, player.position)
+  const status = isOptimalAt(node, player.position) ? 'optimal' : statusAt(node, player.position)
+  const exact = d.lowerBound !== undefined && d.lowerBound === d.upperBound
   const values = [...Array(CELL_COUNT).keys()].map(cell => vars.get(`cell:${cell}`) ?? 'UNKNOWN')
   const tally = v => values.filter(x => x === v).length
   const isBt = algorithm.id === ALGORITHM.BACKTRACKING
@@ -209,14 +213,23 @@ function renderInspector() {
     ['Outcome', d.outcome],
     [isBt ? 'Solutions found' : 'Candidates', d.candidateCount],
     ['Classes', d.signatureCount],
-    ['Lower bound', d.lowerBound],
-    ['Upper bound', d.upperBound],
-    ['Incumbent', d.incumbent],
+    ['Exact cost', exact ? d.lowerBound : undefined],
+    ['Lower bound', exact ? undefined : d.lowerBound],
+    ['Upper bound', exact ? undefined : d.upperBound],
+    ['Cutoff (must beat)', d.cutoff],
+    ['Best so far', d.incumbent],
     ['Balls placed', isBt ? tally('BALL') : undefined],
     ['Unknown squares', isBt ? tally('UNKNOWN') : undefined],
     ['Pruning reason', status === 'pruned' ? d.pruningReason : undefined]
   ])
 
+  $('constraintTitle').textContent = isBt ? 'Constraints' : 'Outcome partition'
+  if (!isBt) {
+    const split = node.events.filter(i => i < player.position).map(i => summary.trace.events[i])
+      .find(event => event.eventType === 'PARTITION_CANDIDATES')
+    $('constraints').replaceChildren(el('li', { textContent: split?.explanation ?? 'This node does not split the candidates.' }))
+    return
+  }
   const checks = new Map()
   for (const index of node.events) {
     const event = tree && index < player.position && summary.trace.events[index]
@@ -243,24 +256,18 @@ function renderFooter() {
     ? event.explanation ?? event.pruningReason ?? event.eventType
     : algorithm.question
 
-  const result = summary?.result
-  $('result').replaceChildren(...(result && !summary.sample ? [el('p', {
-    textContent: 'Final result: ' + [
-      result.candidates && `${result.candidates.length} candidate arrangements`,
-      result.port && `Recommended shot ${result.port}`,
-      result.upperBound !== undefined && `bounds ${result.lowerBound}–${result.upperBound}`,
-      result.status === 'INCOMPLETE' ? 'BEST STRATEGY FOUND SO FAR' : result.status
-    ].filter(Boolean).join(' · ')
-  })] : []))
+  renderResult()
 
+  const result = summary?.result
   const counts = Object.entries(player?.counts ?? {}).filter(([, n]) => n)
   const playing = playedMs + (playingSince === null ? 0 : performance.now() - playingSince)
   rows($('statistics'), summary ? [
     ...counts,
     ['Events applied', player?.position],
-    ...(summary.sample ? [] : Object.entries(result?.statistics ?? {}).map(([k, v]) => [`final ${k}`, v])),
-    // The worker times the solver with event recording switched on.
-    [summary.trace.events.length ? 'Computation + recording' : 'Computation', `${summary.computeMs.toFixed(1)} ms`],
+    ...(summary.sample ? [] : Object.entries(result?.statistics ?? {}).filter(([k]) => k !== 'computeMs').map(([k, v]) => [`final ${k}`, v])),
+    ['Computation', `${summary.computeMs.toFixed(1)} ms`],
+    ['Computation + recording', summary.recordMs == null ? undefined : `${summary.recordMs.toFixed(1)} ms`],
+    ['Tree preparation', prepareMs ? `${prepareMs.toFixed(1)} ms` : undefined],
     ['Playback', `${(playing / 1000).toFixed(1)} s`]
   ] : [])
 
@@ -291,6 +298,93 @@ function render() {
   renderClues()
   renderInspector()
   renderFooter()
+}
+
+// ---- Result and the recommended beam ----
+const ms = value => `${value.toFixed(1)} ms`
+
+function resultText(result) {
+  if (result.candidates) return `${result.candidates.length} candidate arrangements`
+  if (result.status === 'INCONSISTENT') return 'Inconsistent clues: no arrangement matches them, so no beam is recommended.'
+  const exact = result.lowerBound === result.upperBound
+  return [
+    result.candidateCount !== undefined && `${result.candidateCount} candidates from Backtracking (${ms(result.candidateMs)}), ${result.signatureCount} signature classes`,
+    result.status === 'SOLVED' && 'Already identified: no further beam is needed',
+    result.port && `Recommended shot ${result.port}`,
+    result.status !== 'SOLVED' && result.upperBound != null &&
+      (exact ? `exact worst case ${result.upperBound}` : `lower bound ${result.lowerBound} · upper bound ${result.upperBound}`),
+    result.status === 'INCOMPLETE' ? 'BEST STRATEGY FOUND SO FAR' : result.status
+  ].filter(Boolean).join(' · ')
+}
+
+function renderResult() {
+  const result = summary?.result
+  if (!result || summary.sample) return $('result').replaceChildren()
+  const parts = [el('p', { textContent: 'Final result: ' + resultText(result) })]
+  if (result.detail) {
+    if (comparison) parts.push(el('p', { id: 'comparison', textContent: comparison }))
+    else if (result.candidateCount) {
+      const compare = el('button', { type: 'button', id: 'compare', textContent: 'Compare every first beam' })
+      compare.onclick = compareFirstBeams
+      parts.push(compare)
+    }
+  }
+  if (result.port) parts.push(...fireControls(result.port))
+  $('result').replaceChildren(...parts)
+}
+
+async function compareFirstBeams() {
+  const asked = summary
+  comparison = 'Comparing every first beam…'
+  render()
+  const job = runInWorker(
+    { moduleUrl: ALGORITHMS[ALGORITHM.BRANCH_AND_BOUND].moduleUrl, exportName: 'comparePorts', args: [clues], options: { usedPorts: clues.map(c => c.port) } },
+    { algorithm: ALGORITHM.BRANCH_AND_BOUND })
+  let text
+  try {
+    const { optimalCost, optimalPorts, portScores } = (await job.done).result
+    text = `Optimal first beams (worst case ${optimalCost}): ${optimalPorts.join(', ')}. ` +
+      `Others: ${portScores.filter(p => p.worstCase > optimalCost).map(p => `${p.port} ${p.worstCase}`).join(', ') || 'none'}.`
+  } catch (error) {
+    text = `Comparison failed: ${error.message}`
+  }
+  if (summary !== asked) return
+  comparison = text
+  render()
+}
+
+function fireControls(port) {
+  if (!matchId) return [el('p', { className: 'note', textContent: 'No match is linked, so there is no physical board to fire into. Open the Lab from a demonstration match to fire a recommendation.' })]
+  const stale = !game ? 'The game tab is not answering.'
+    : game.clues !== clueKey(clues) ? 'The match and these clues differ: this recommendation is not for the current position.'
+    : !game.playing ? 'The match is over.'
+    : !game.availablePorts.includes(port) ? `${port} has already been fired.` : ''
+  const button = el('button', { type: 'button', id: 'fireRecommended', className: 'primary', textContent: `Fire recommended beam ${port}`, disabled: !!stale })
+  button.onclick = () => {
+    assistNote = 'Sending to the game…'
+    channel.postMessage({ type: 'propose', match: matchId, port, clues: clueKey(clues) })
+    render()
+  }
+  return [button, el('p', { className: 'note', id: 'assistNote', textContent: stale || assistNote || 'The game asks the player to confirm before firing.' })]
+}
+
+channel.onmessage = ({ data }) => {
+  if (data.match !== matchId) return
+  if (data.type === 'state') game = data
+  else if (data.type === 'rejected') assistNote = data.reason
+  else if (data.type === 'offered') {
+    assistNote = 'Waiting in the game: confirm the shot there.'
+    render()
+    window.close() // back to the match; browsers that refuse leave the note above
+    return
+  }
+  render()
+}
+if (matchId) {
+  channel.postMessage({ type: 'hello', match: matchId })
+  // "Game" must not load a second, empty game over the running match.
+  $('backGame').textContent = 'Back to the match'
+  $('backGame').onclick = e => { e.preventDefault(); window.close() }
 }
 
 // ---- Wiring ----

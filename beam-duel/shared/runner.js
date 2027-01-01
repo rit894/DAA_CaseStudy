@@ -21,7 +21,7 @@ export function runInWorker(job, { algorithm, onProgress, maxEvents, createWorke
         else if (data.type === 'error') fail(new Error(data.message))
         else if (data.type === 'done') {
           worker.terminate()
-          resolve({ trace: recorder.trace(), result: data.result, computeMs: data.computeMs })
+          resolve({ trace: recorder.trace(), result: data.result, computeMs: data.computeMs, recordMs: data.recordMs })
         }
       } catch (error) {
         fail(error)

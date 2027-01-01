@@ -22,9 +22,10 @@ export const ALGORITHMS = Object.freeze({
     title: 'Branch and Bound',
     question: 'Which beam should be fired next?',
     owner: 'MNSS, Phase 6',
-    ready: false,
-    moduleUrl: url('../bnb/solver.js'),
-    exportName: 'findBestShot',
+    ready: true,
+    // Backtracking finds the candidates, then Branch and Bound chooses the beam.
+    moduleUrl: url('./pipeline.js'),
+    exportName: 'recommendShot',
     sample: { moduleUrl: url('./fixtures/bnb-sample.js'), exportName: 'sampleBranchAndBound' },
     pseudocode: PSEUDOCODE[ALGORITHM.BRANCH_AND_BOUND]
   }

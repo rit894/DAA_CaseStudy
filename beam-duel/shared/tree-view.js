@@ -1,6 +1,6 @@
 // Canvas viewport for a trace tree: zoom, pan, collapse, focus and selection.
 // Only nodes inside the viewport are drawn.
-import { statusAt, incumbentAt, pathTo, initialExpansion, layoutTree } from './tree-model.js'
+import { statusAt, incumbentAt, onSolutionPath, isOptimalAt, pathTo, initialExpansion, layoutTree } from './tree-model.js'
 import { cellLabel } from '../engine/board.js'
 
 // Status is shown by colour and by symbol, so it does not rely on colour alone.
@@ -14,7 +14,8 @@ export const STATUS_STYLE = Object.freeze({
   skipped: { color: '#657382', icon: '–', label: 'Skipped' },
   success: { color: '#5ed6a0', icon: '✓', label: 'Solution' },
   backtrack: { color: '#b48ce8', icon: '↩', label: 'Backtracking' },
-  incumbent: { color: '#ffd24a', icon: '★', label: 'Best so far' }
+  incumbent: { color: '#ffd24a', icon: '★', label: 'Best so far' },
+  optimal: { color: '#5ed6a0', icon: '★', label: 'Optimal shot' }
 })
 
 const RADIUS = 17
@@ -72,6 +73,7 @@ export function createTreeView(container, { onSelect } = {}) {
 
   function styleFor(node) {
     const status = statusAt(node, position)
+    if (isOptimalAt(node, position)) return STATUS_STYLE.optimal
     if (node === active) {
       if (activeEvent?.eventType === 'BACKTRACK') return STATUS_STYLE.backtrack
       if (status === 'open') return node.kind === 'outcome' ? STATUS_STYLE.partition : STATUS_STYLE.active
@@ -108,7 +110,9 @@ export function createTreeView(container, { onSelect } = {}) {
       const a = toScreen(parent)
       const b = toScreen(item)
       if (Math.max(a.x, b.x) < -margin || Math.min(a.x, b.x) > size.width + margin || b.y < -margin || a.y > size.height + margin) continue
-      ctx.strokeStyle = item.node.first < position ? '#46607a' : '#26323f'
+      const solved = onSolutionPath(item.node, position) || isOptimalAt(item.node, position)
+      ctx.strokeStyle = solved ? '#5ed6a0' : item.node.first < position ? '#46607a' : '#26323f'
+      ctx.lineWidth = Math.max(1, (solved ? 3 : 1.4) * view.scale)
       ctx.beginPath()
       ctx.moveTo(a.x, a.y)
       ctx.bezierCurveTo(a.x, (a.y + b.y) / 2, b.x, (a.y + b.y) / 2, b.x, b.y)

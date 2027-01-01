@@ -66,3 +66,5 @@ footer section{padding:10px 12px;overflow:auto;border-right:1px solid var(--tile
  #legend{display:none}
  #treeTools{position:static;padding:6px}
 }
+
+#result button{margin:0 0 6px}
