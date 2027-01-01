@@ -37,9 +37,13 @@ const view = createTreeView($('tree'), {
 
 const describe = outcome => outcome.startsWith('EXIT:') ? `exits ${outcome.slice(5)}` : outcome
 
+// While sample data is loaded its label stays, whatever else the banner has to say.
+const SAMPLE_LABEL = 'TEST DATA — hand-written sample events, not algorithm output.'
+
 function banner(text) {
-  $('banner').textContent = text
-  $('banner').hidden = !text
+  const message = [summary?.sample && SAMPLE_LABEL, text].filter(Boolean).join(' ')
+  $('banner').textContent = message
+  $('banner').hidden = !message
 }
 
 // ---- Clues ----
@@ -117,7 +121,7 @@ async function start({ sample = false } = {}) {
     run = null
     summary = { result, computeMs, sample, trace }
     load(trace)
-    banner(sample ? 'TEST DATA — hand-written sample events, not algorithm output.'
+    banner(sample ? ''
       : !detail ? `More than ${DETAIL_LIMIT} candidates: performance mode, no tree.`
       : trace.truncated ? `Trace truncated: ${trace.dropped} later events were not recorded.` : '')
   } catch (error) {
@@ -326,7 +330,7 @@ $('jumpKind').append(...CATEGORIES.map(c => option(c, JUMP_NAMES[c])))
 $('jumpKind').value = 'prune'
 const jump = direction => {
   if (!player.jump($('jumpKind').value, direction)) banner(`No ${direction > 0 ? 'later' : 'earlier'} ${JUMP_NAMES[$('jumpKind').value]}.`)
-  else if (!summary.sample) banner('')
+  else banner('')
 }
 $('jumpBack').onclick = () => jump(-1)
 $('jumpNext').onclick = () => jump(1)

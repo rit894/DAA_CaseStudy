@@ -76,6 +76,7 @@ try {
   await page.selectOption('#jumpKind', 'incumbent')
   await page.click('#jumpNext')
   assert.match(await text('banner'), /No later best-so-far/)
+  assert.match(await text('banner'), /TEST DATA/, 'a status message removed the sample label')
 
   // A contradicted clue is highlighted.
   await page.click('#restart')
@@ -116,6 +117,7 @@ try {
   assert.match(await text('inspecting'), /Selected node/)
   assert.match(await text('details'), /ID\s*0/)
   assert.equal(await value(), end)
+  assert.match(await text('banner'), /TEST DATA/)
   await page.screenshot({ path: shots + 'lab-backtracking-sample.png' })
 
   // Changing a clue discards the trace: old results must not linger.
