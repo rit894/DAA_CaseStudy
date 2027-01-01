@@ -1,0 +1,9 @@
+{
+  "name": "beam-duel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:ui": "node tests/ui.check.mjs && node tests/tree.check.mjs && node tests/lab.check.mjs"
+  }
+}
