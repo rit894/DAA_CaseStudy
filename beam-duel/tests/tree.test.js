@@ -15,6 +15,16 @@ test('every node hangs under the parent named by its events', () => {
     for (const index of node.events) assert.equal(events[index].parentId, node.parent?.id ?? null)
 })
 
+test('later events do not rename a node', () => {
+  const base = { algorithm: 'backtracking', nodeId: 0, parentId: null }
+  const t = buildTree([
+    { ...base, eventType: 'ENTER_NODE', coordinate: 3 },
+    { ...base, eventType: 'CLUE_CONTRADICTION', port: 'L3' },
+    { ...base, eventType: 'PLACE_BALL', coordinate: 4 }
+  ])
+  assert.deepEqual(t.nodes.get(0).data, { coordinate: 3 })
+})
+
 test('status follows playback: unexplored, open, then a verdict that sticks', () => {
   const pruned = leaves.find(n => n.status[0][1] === 'pruned')
   assert.equal(statusAt(pruned, pruned.first), 'unexplored')

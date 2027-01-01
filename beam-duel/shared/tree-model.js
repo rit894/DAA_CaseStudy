@@ -9,10 +9,12 @@ const STATUS_AFTER = {
 }
 // A verdict is not overwritten by simply leaving the node.
 const FINAL = new Set(['pruned', 'success', 'skipped'])
-const KIND_FROM = { SELECT_PORT: 'decision', CREATE_OUTCOME: 'outcome' }
+const KIND_FROM = { SELECT_PORT: 'decision', SKIP_UNINFORMATIVE_PORT: 'decision', CREATE_OUTCOME: 'outcome' }
 
-const DETAIL_FIELDS = ['depth', 'decision', 'coordinate', 'port', 'outcome', 'candidateCount', 'signatureCount',
-  'lowerBound', 'upperBound', 'incumbent', 'pruningReason', 'boards']
+// What a node is comes from the event that created it. Later events may mention another
+// port or square (a clue being checked, the next cell being tried) without renaming it.
+const IDENTITY_FIELDS = ['decision', 'coordinate', 'port', 'outcome']
+const PROGRESS_FIELDS = ['candidateCount', 'signatureCount', 'lowerBound', 'upperBound', 'incumbent', 'pruningReason', 'boards']
 
 export function buildTree(events) {
   const nodes = new Map()
@@ -21,7 +23,8 @@ export function buildTree(events) {
 
   events.forEach((event, index) => {
     let node = nodes.get(event.nodeId)
-    if (!node) {
+    const created = !node
+    if (created) {
       const parent = event.parentId == null ? null : nodes.get(event.parentId) ?? null
       node = {
         id: event.nodeId, parent, children: [], kind: 'state', first: index, events: [],
@@ -33,8 +36,8 @@ export function buildTree(events) {
     }
     node.events.push(index)
     if (KIND_FROM[event.eventType]) node.kind = KIND_FROM[event.eventType]
-    for (const field of DETAIL_FIELDS)
-      if (event[field] !== undefined && !(field === 'depth')) node.data[field] = event[field]
+    for (const field of created ? [...IDENTITY_FIELDS, ...PROGRESS_FIELDS] : PROGRESS_FIELDS)
+      if (event[field] !== undefined) node.data[field] = event[field]
 
     const next = STATUS_AFTER[event.eventType]
     if (next) {
