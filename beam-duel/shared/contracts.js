@@ -26,7 +26,7 @@ const EVENTS_BY_ALGORITHM = {
 const EVENT_FIELDS = new Set([
   'eventId', 'algorithm', 'eventType', 'nodeId', 'parentId', 'depth', 'decision', 'coordinate', 'port',
   'outcome', 'candidateCount', 'signatureCount', 'lowerBound', 'upperBound', 'incumbent',
-  'pruningReason', 'pseudocodeLine', 'stateDelta', 'explanation'
+  'pruningReason', 'pseudocodeLine', 'stateDelta', 'explanation', 'boards'
 ])
 
 // Returns a list of problems; an empty list means the event follows the contract.
@@ -39,6 +39,9 @@ export function eventProblems(event) {
     if (!Number.isInteger(event[field]) || event[field] < 0) problems.push(`${field} must be a non-negative integer`)
   if (event.parentId !== undefined && event.parentId !== null && !Number.isInteger(event.parentId))
     problems.push('parentId must be an integer or null')
+  if (event.stateDelta !== undefined &&
+      !(Array.isArray(event.stateDelta) && event.stateDelta.every(d => typeof d?.key === 'string' && 'from' in d && 'to' in d)))
+    problems.push('stateDelta must be a list of {key, from, to}')
   for (const field of Object.keys(event))
     if (!EVENT_FIELDS.has(field)) problems.push(`unknown field ${field}`)
   return problems
