@@ -2,6 +2,7 @@
 import { PORTS, cellCoord, cellLabel, parseOutcome } from '../engine/index.js'
 import { createSeries } from '../game/match.js'
 import { createBoardScene } from '../scene/board-scene.js'
+import { ASSIST_CHANNEL, clueKey, refusal } from '../game/assist.js'
 
 const $ = id => document.getElementById(id)
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -14,6 +15,35 @@ let series = null
 let mode = 'idle' // idle | play | guess | won
 let selectedPort = null
 let cells = []
+
+// Algorithm assistance is off unless the players chose a demonstration match.
+const channel = new BroadcastChannel(ASSIST_CHANNEL)
+let demo = false
+let matchId = null
+const newMatchId = () => { matchId = demo ? crypto.randomUUID() : null }
+
+const publicState = () => {
+  const state = series.match.state()
+  return { demo, match: matchId, mode, clues: clueKey(state.clues), availablePorts: state.availablePorts }
+}
+const announce = () => {
+  if (!matchId || !series) return
+  const { mode: current, ...state } = publicState()
+  channel.postMessage({ type: 'state', ...state, playing: current !== 'won' })
+}
+
+channel.onmessage = ({ data }) => {
+  if (!matchId || data.match !== matchId) return
+  if (data.type === 'hello') return announce()
+  if (data.type !== 'propose') return
+  const reason = $('notice').open || $('setup').open ? 'The game is showing a dialog.' : refusal(data, publicState())
+  if (reason) return channel.postMessage({ type: 'rejected', match: matchId, reason })
+  choosePort(data.port)
+  const { players, current } = series.match.state()
+  $('shotText').textContent = `The Algorithm Lab recommends ${data.port}. ${$('shotText').textContent} It uses ${players[current]}’s turn.`
+  channel.postMessage({ type: 'offered', match: matchId })
+  $('fire').focus()
+}
 
 const SIDES = { T: 'Top', R: 'Right', B: 'Bottom', L: 'Left' }
 const portButtons = new Map()
@@ -108,7 +138,8 @@ function render() {
   }))
 
   // The Lab receives only what both players can already see.
-  $('labLink').href = 'lab/' + (state.clues.length ? `#clues=${state.clues.map(c => `${c.port}:${c.outcome}`).join(',')}` : '')
+  const hash = [state.clues.length && `clues=${clueKey(state.clues)}`, matchId && `match=${matchId}`].filter(Boolean).join('&')
+  $('labLink').href = 'lab/' + (hash ? `#${hash}` : '')
 
   $('turn').textContent = won ? `${state.players[state.winner]} wins!` : `${state.players[state.current]}’s turn`
 
@@ -146,6 +177,7 @@ function render() {
   scene.setSelectedCells(cells)
   scene.setTilesActive(mode === 'guess')
   scene.setSelectedPort(selectedPort)
+  announce()
 }
 
 function choosePort(port) {
@@ -264,6 +296,8 @@ $('setup').addEventListener('cancel', e => { if (!series) e.preventDefault() })
 $('setup').addEventListener('close', () => {
   if ($('setup').returnValue !== 'start') return
   series = createSeries({ names: [$('name1').value, $('name2').value] })
+  demo = $('demoAssist').checked
+  newMatchId()
   say('Choose a port, or guess straight away.')
   resetRound()
 })
@@ -275,6 +309,7 @@ $('cancelGuess').onclick = cancelGuess
 $('submitGuess').onclick = submitGuess
 $('rematch').onclick = () => {
   series.rematch()
+  newMatchId() // a new hidden board: earlier recommendations no longer apply
   say('New arrangement. The other player starts.')
   resetRound()
 }
