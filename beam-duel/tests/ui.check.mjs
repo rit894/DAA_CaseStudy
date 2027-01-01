@@ -201,7 +201,9 @@ try {
   await page.click('#noticeOk')
   await page.waitForSelector('#setup[open]')
   await page.click('#setup button')
-  assert.doesNotMatch(await text(page, 'scores'), /Wins: 1/)
+  // The dialog's close event is delivered after the click returns.
+  await page.waitForFunction(() => !document.querySelector('#setup').open &&
+    !document.querySelector('#scores').textContent.includes('Wins: 1'))
   assert.deepEqual(errors, [])
   console.log('desktop game flow passed')
   console.log('screenshots in ' + shots)
