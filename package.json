@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node tests/presentation/smoke.cjs",
     "test:presentation": "npm test && node tests/presentation/controls-check.cjs && node tests/presentation/startup-check.cjs && node tests/presentation/wheel-check.cjs && node tests/presentation/wheel-check.cjs --loss && node tests/presentation/check.cjs",
+    "test:engine": "node tests/integration/engine.mjs",
     "test:visual": "node tests/presentation/visual.cjs",
     "start": "python scripts/preview.py"
   },

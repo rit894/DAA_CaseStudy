@@ -8,7 +8,11 @@ export const examples=[
 ]
 
 export function trace({port,balls}){
- let x=port-1,y=-1,dx=0,dy=1
+ // Numeric ports keep the original top-edge examples compatible.
+ const entry=typeof port==='number'?'T'+port:port
+ if(!/^[TRBL][1-5]$/.test(entry))throw RangeError('Invalid port '+entry)
+ const n=Number(entry[1])-1
+ let [x,y,dx,dy]={T:[n,-1,0,1],R:[5,n,-1,0],B:[n,5,0,-1],L:[-1,n,1,0]}[entry[0]]
  const path=[[x,y]]
  const occupied=(a,b)=>balls.some(([c,r])=>a===c&&b===r)
  const seen=new Set()
@@ -23,8 +27,8 @@ export function trace({port,balls}){
      return result('Hit')
    }
    const left=occupied(a+dy,b-dx),right=occupied(a-dy,b+dx)
-   if(y===-1&&(left||right)){
-     path.push([x,-.5],[x,-1])
+   if(path.length===1&&(left||right)){
+     path.push([x+dx/2,y+dy/2],[x,y])
      return result('Reflection')
    }
    if(left&&right){dx=-dx;dy=-dy;continue}
@@ -36,7 +40,7 @@ export function trace({port,balls}){
    x=a;y=b;path.push([x,y])
    if(x<0||x>4||y<0||y>4){
      const exit=x<0?'L'+(y+1):x>4?'R'+(y+1):y<0?'T'+(x+1):'B'+(x+1)
-     return result(exit==='T'+port?'Reflection':exit)
+     return result(exit===entry?'Reflection':exit)
    }
  }
 }
