@@ -143,3 +143,6 @@ button.primary:not(:disabled) { background: var(--amber); border-color: var(--am
   .workspace { grid-template-columns: 1fr; grid-template-rows: minmax(380px, 60vh) auto; }
   .side-pane { border-left: 0; border-top: 1px solid var(--tile); }
 }
+
+/* Layout rules above set display, which would otherwise override the hidden attribute. */
+[hidden] { display: none !important; }

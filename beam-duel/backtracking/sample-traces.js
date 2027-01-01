@@ -5,8 +5,12 @@
 
 import { cellIndex, cellLabel } from '../engine/index.js'
 import { ALGORITHM, BACKTRACKING_EVENT } from '../shared/contracts.js'
-import { DEMO_CLUES, bruteForceCandidates } from '../tests/fixtures/candidates.js'
+import { allBoards, matchesClues } from '../engine/index.js'
+import { SCENARIOS } from '../lab/registry.js'
 import { CELL_STATE } from './playback.js'
+
+const DEMO_CLUES = SCENARIOS.find(s => s.id === 'demo').clues
+const demoBoards = () => allBoards().filter(board => matchesClues(board, DEMO_CLUES))
 
 function createTraceBuilder(clues) {
   const events = []
@@ -168,7 +172,8 @@ export function buildSampleAllPrunesTrace() {
   const n1e = b.enterNode(root, 1, 'EMPTY', c11, 'Try (1,1) = EMPTY (0 balls placed, 24 remaining).')
 
   // Sub-branch B1: quickly step down empties through cell 22 -> PRUNE_INSUFFICIENT
-  const emptyChainCells = [cellIndex(1, 2), cellIndex(1, 3)]
+  // Squares 2..23 all EMPTY: 0 balls placed with only 2 squares left.
+  const emptyChainCells = Array.from({ length: 22 }, (_, i) => i + 1)
   let parent = n1e
   let depth = 1
   const placedStack = []
@@ -180,14 +185,10 @@ export function buildSampleAllPrunesTrace() {
     depth += 1
   }
 
-  // Place a realistic demo-clue-valid board highlight at the end of branch B1!
-  // Let's check actual valid cells for DEMO_CLUES: find one deterministic valid board.
-  const c23 = cellIndex(1, 3)
-  // Emit an illustrative PRUNE_INSUFFICIENT on a sibling (simulate too few remaining cells conceptually)
   b.emit(BACKTRACKING_EVENT.PRUNE_INSUFFICIENT, {
-    nodeId: parent, parentId: n1e, depth, decision: 'EMPTY', coordinate: cellLabel(c23),
-    pruningReason: 'Sample rule-2 illustration: placed + remaining < 3',
-    pseudocodeLine: 5, explanation: 'Pruned (insufficient cells illustration): not enough cells remain to reach 3 balls.'
+    nodeId: parent, parentId: parent - 1, depth, decision: 'EMPTY', coordinate: cellLabel(emptyChainCells.at(-1)),
+    pruningReason: '0 balls placed and 2 squares left: at most 2 balls are possible',
+    pseudocodeLine: 5, explanation: 'Pruned (too few squares): 0 balls placed, 2 squares left, 3 balls needed.'
   })
 
   while (placedStack.length > 0) {
@@ -197,7 +198,7 @@ export function buildSampleAllPrunesTrace() {
   }
 
   // Sub-branch B2: verified candidate matching DEMO_CLUES (T2→L1, L3→B2)
-  const validCells = [...bruteForceCandidates(DEMO_CLUES)[0]]
+  const validCells = [...demoBoards()[0]]
   b.place(n1e, root, 1, validCells[0], CELL_STATE.BALL)
   const v1 = b.enterNode(n1e, 2, 'BALL', validCells[0], `Place BALL #1 at ${cellLabel(validCells[0])}.`)
   b.place(v1, n1e, 2, validCells[1], CELL_STATE.BALL)
@@ -246,7 +247,7 @@ export function buildSampleAllPrunesTrace() {
  * Sample trace #2: verified demo-clue scenario using an ACTUAL matching board from the
  * Phase 1 fixture clues (T2→L1, L3→B2) and showing one rejected branch + one valid board.
  */
-export function buildSampleDemoTrace(validBoard = bruteForceCandidates(DEMO_CLUES)[0]) {
+export function buildSampleDemoTrace(validBoard = demoBoards()[0]) {
   const clues = DEMO_CLUES
   const b = createTraceBuilder(clues)
   const root = b.enterNode(null, 0, null, null, 'Sample demo trace: clues T2→L1 and L3→B2 (Phase 3 not yet implemented).')

@@ -1,7 +1,8 @@
 // Web Worker for running Branch and Bound without freezing the UI.
 // Terminating the worker cancels an in-progress search immediately.
 
-import { allBoards, groupBySignature, makeClue, matchesClues } from '../engine/index.js'
+import { groupBySignature, makeClue } from '../engine/index.js'
+import { solveBacktracking } from '../backtracking/solver.js'
 import { evaluateRootPorts, findBestShot } from './solver.js'
 
 const DETAIL_LIMIT = 50
@@ -13,7 +14,7 @@ self.onmessage = message => {
       const clues = (payload.clues || []).map(c => makeClue(c.port, c.outcome))
       const usedPorts = payload.usedPorts || []
       const budgetMs = Number(payload.budgetMs) > 0 ? Number(payload.budgetMs) : 10000
-      const candidates = allBoards().filter(board => matchesClues(board, clues))
+      const candidates = solveBacktracking(clues).candidates
       const signatureCount = groupBySignature(candidates).length
       const detailMode = candidates.length <= DETAIL_LIMIT
       const events = []
@@ -46,7 +47,7 @@ self.onmessage = message => {
       const clues = (payload.clues || []).map(c => makeClue(c.port, c.outcome))
       const usedPorts = payload.usedPorts || []
       const budgetMs = Number(payload.budgetMs) > 0 ? Number(payload.budgetMs) : 10000
-      const candidates = allBoards().filter(board => matchesClues(board, clues))
+      const candidates = solveBacktracking(clues).candidates
       const evaluation = evaluateRootPorts(candidates, { usedPorts, budgetMs })
       self.postMessage({ type: 'ALL_ROOT_DONE', evaluation })
     }

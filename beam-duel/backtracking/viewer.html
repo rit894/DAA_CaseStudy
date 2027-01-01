@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Beam Duel · Backtracking Tree &amp; Replay (Phases 4–5)</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="./viewer.css" />
 </head>
 <body>
@@ -16,8 +17,9 @@
       <label class="inline">
         Trace
         <select id="traceSelect">
-          <option value="sample_all_prunes">Sample: All pruning reasons &amp; solution</option>
-          <option value="sample_demo">Sample: Demo clues T2→L1, L3→B2</option>
+          <option value="real_demo">Real solver: demo clues T2→L1, L3→B2</option>
+          <option value="sample_all_prunes">Development fixture: all pruning reasons</option>
+          <option value="sample_demo">Development fixture: one cut, one board</option>
         </select>
       </label>
       <label class="file-btn">
@@ -28,7 +30,8 @@
   </header>
 
   <div class="banner-row">
-    <span id="sourceBadge" class="badge warn">Sample trace data (fixture) — Phase 3 solver not included</span>
+    <span id="sourceBadge" class="badge ok">Real Backtracking run</span>
+    <a href="../lab/">Open the Algorithm Lab (primary interface)</a>
     <span id="validationBadge" class="badge ok">Trace valid</span>
     <span id="cluesBadge" class="clues-text"></span>
     <span id="errorText" class="error-text" role="alert"></span>

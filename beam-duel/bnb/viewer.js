@@ -431,6 +431,8 @@ function runSolver() {
       const isProvisional = result.status === 'INCOMPLETE'
       if (isProvisional) {
         setBadge('statusBadge', 'PROVISIONAL (incomplete)', 'warn')
+      } else if (result.status === 'INCONSISTENT') {
+        setBadge('statusBadge', 'INCONSISTENT CLUES', 'bad')
       } else if (result.status === 'SOLVED') {
         setBadge('statusBadge', 'SOLVED (1 class)', 'ok')
       } else {
@@ -442,6 +444,9 @@ function runSolver() {
         el('optimalBanner').textContent = isProvisional
           ? `Provisional incumbent: ${result.port} (bounds [${result.lowerBound}, ${result.upperBound}])`
           : `Proven optimal port: ${result.port} · worst-case ${result.upperBound} additional beam${result.upperBound === 1 ? '' : 's'}`
+      } else if (result.status === 'INCONSISTENT') {
+        el('optimalBanner').hidden = false
+        el('optimalBanner').textContent = 'No arrangement matches these clues.'
       } else if (result.status === 'SOLVED') {
         el('optimalBanner').hidden = false
         el('optimalBanner').textContent = 'Already uniquely identified (0 additional beams needed).'

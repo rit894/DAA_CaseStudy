@@ -16,6 +16,17 @@ import {
   layoutBacktrackingTree
 } from './tree-model.js'
 import { buildSampleAllPrunesTrace, buildSampleDemoTrace } from './sample-traces.js'
+import { solveBacktracking } from './solver.js'
+import { SCENARIOS } from '../lab/registry.js'
+
+// A real run of the solver on the demonstration clues.
+function buildRealTrace() {
+  const { clues } = SCENARIOS.find(s => s.id === 'demo')
+  const events = []
+  solveBacktracking(clues, { onEvent: event => events.push(event) })
+  return { title: 'Real solver: demonstration clues', isSampleData: false, isRealRun: true, clues, events }
+}
+const TRACES = { real_demo: buildRealTrace, sample_all_prunes: buildSampleAllPrunesTrace, sample_demo: buildSampleDemoTrace }
 
 const el = id => document.getElementById(id)
 
@@ -83,10 +94,10 @@ function loadTrace(trace) {
 
   const sBadge = el('sourceBadge')
   if (trace.isSampleData) {
-    sBadge.textContent = 'Sample trace data (fixture) — Phase 3 solver skipped'
+    sBadge.textContent = 'DEVELOPMENT FIXTURE — hand-written events, not algorithm output'
     sBadge.className = 'badge warn'
   } else {
-    sBadge.textContent = `Loaded JSON trace: ${trace.title || 'External Phase 3 trace'}`
+    sBadge.textContent = trace.isRealRun ? 'Real Backtracking run' : `Loaded JSON trace: ${trace.title || 'external trace'}`
     sBadge.className = 'badge ok'
   }
 
@@ -411,8 +422,7 @@ function hitTestNode(clientX, clientY) {
 
 // UI event bindings
 el('traceSelect').onchange = () => {
-  const val = el('traceSelect').value
-  loadTrace(val === 'sample_demo' ? buildSampleDemoTrace() : buildSampleAllPrunesTrace())
+  loadTrace(TRACES[el('traceSelect').value]())
 }
 
 el('fileInput').onchange = async e => {
@@ -530,4 +540,4 @@ window.addEventListener('keydown', e => {
 
 buildMiniBoardDOM()
 buildPseudocodeDOM()
-loadTrace(buildSampleAllPrunesTrace())
+loadTrace(buildRealTrace())

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { matchesClues } from '../engine/index.js'
+import { allBoards, matchesClues } from '../engine/index.js'
 import { BACKTRACKING_EVENT } from '../shared/contracts.js'
 import { DEMO_CLUES } from './fixtures/candidates.js'
 import {
@@ -25,6 +25,21 @@ test('sample traces are explicitly marked as fixtures and pass contract/balance 
     assert.ok(matchesClues(trace.validBoard, DEMO_CLUES), 'sample valid board must satisfy DEMO_CLUES')
     const problems = validateBacktrackingTrace(trace.events)
     assert.deepEqual(problems, [])
+  }
+})
+
+test('no fixture shows a pruning that discards a real solution', () => {
+  for (const build of [buildSampleAllPrunesTrace, buildSampleDemoTrace]) {
+    const { events, clues } = build()
+    const solutions = allBoards().filter(board => matchesClues(board, clues))
+    const cells = new Map()
+    for (const event of events) {
+      for (const { key, to } of event.stateDelta ?? []) cells.set(Number(key.slice(5)), to)
+      if (!event.eventType.startsWith('PRUNE_')) continue
+      const alive = solutions.filter(board => [...cells].every(([cell, value]) =>
+        value === 'UNKNOWN' || (value === 'BALL') === board.includes(cell)))
+      assert.equal(alive.length, 0, `${event.eventType} discards ${alive.length} solutions`)
+    }
   }
 })
 
