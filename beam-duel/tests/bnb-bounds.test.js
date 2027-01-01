@@ -51,6 +51,8 @@ function checkBounds(candidates) {
   for (const e of events) {
     if (e.boards) boardsOf.set(e.nodeId, e.boards)
     if (e.eventType === 'SELECT_PORT') kinds.set(e.nodeId, e.port)
+    // A cut proves a port is no better than the incumbent; it never establishes an upper bound.
+    if (e.eventType.startsWith('PRUNE_')) assert.equal(e.upperBound, undefined, `${e.eventType} ${e.port} claims an upper bound`)
     if (e.lowerBound === undefined && e.upperBound === undefined) continue
     const boards = boardsOf.get(e.nodeId)
     assert.ok(boards, `event ${e.eventId} ${e.eventType} has a bound but its node has no boards`)
